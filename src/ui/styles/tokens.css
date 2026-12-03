@@ -216,3 +216,11 @@ input:disabled {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+#particle-count-error {
+  color: var(--ui-danger);
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+#particle-count-error:empty { margin: 0; }

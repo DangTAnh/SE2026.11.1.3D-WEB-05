@@ -23,13 +23,18 @@ interface ControlCallbacks {
   notify: (message: string, tone?: ToastTone) => void;
 }
 
+function clearExactCountFeedback(input: HTMLInputElement): void {
+  input.removeAttribute('aria-invalid');
+  byId<HTMLElement>('particle-count-error').textContent = '';
+}
+
 export function renderLabControls(config: LabConfig): void {
   const strength = config.mode === 'attractor'
     ? config.modes.attractor.attractorStrength : config.modes.vortex.vortexStrength;
   byId<HTMLInputElement>('particle-count').value = String(config.simulation.particleCount);
   const exactCount = byId<HTMLInputElement>('particle-count-exact');
   exactCount.value = String(config.simulation.particleCount);
-  exactCount.removeAttribute('aria-invalid');
+  clearExactCountFeedback(exactCount);
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
@@ -110,18 +115,26 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
   const commitExactCount = (): void => {
     if (!exactCount.validity.valid || !Number.isInteger(exactCount.valueAsNumber)) {
       exactCount.setAttribute('aria-invalid', 'true');
-      callbacks.notify('Số particle phải là số nguyên từ 1.000 đến 500.000.', 'error');
+      const error = byId<HTMLElement>('particle-count-error');
+      if (!error.textContent) error.textContent = 'Nhập số hạt nguyên từ 1.000 đến 500.000.';
       return;
     }
-    exactCount.removeAttribute('aria-invalid');
-    if (exactCount.valueAsNumber !== callbacks.getConfig().simulation.particleCount) {
-      invalidateImport();
-      commitCount(exactCount.valueAsNumber);
+    clearExactCountFeedback(exactCount);
+    const value = exactCount.valueAsNumber;
+    exactCount.value = String(value);
+    if (value === callbacks.getConfig().simulation.particleCount) return;
+    invalidateImport();
+    try {
+      commitCount(value);
+    } catch {
+      exactCount.value = String(callbacks.getConfig().simulation.particleCount);
+      byId<HTMLElement>('particle-count-error').textContent =
+        'Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.';
     }
   };
   listen(exactCount, 'input', () => {
     invalidateImport();
-    exactCount.removeAttribute('aria-invalid');
+    clearExactCountFeedback(exactCount);
   });
   listen(exactCount, 'change', commitExactCount);
   listen(exactCount, 'keydown', (event) => {

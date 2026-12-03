@@ -199,28 +199,69 @@ test('rejected apply preserves the previous UI config and does not reset', async
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus'))).toEqual([]);
 });
 
-
-test('exact count accepts the v2 bounds and commits only a valid integer', async ({ page }) => {
+test('exact count validates persistent feedback and commits only numeric v2 boundaries', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(fixturePage);
   const count = page.locator('#particle-count-exact');
+  const feedback = page.locator('#particle-count-error');
   const appliedCounts = () => page.evaluate(() => window.uiTest.port.calls
     .filter(call => call.type === 'applyConfig').map(call => call.config?.simulation.particleCount));
   await expect(count).toHaveValue('65536');
-  await count.fill('500000');
-  expect(await appliedCounts()).toEqual([65536]);
-  await count.press('Enter');
-  await count.press('Tab');
-  expect(await appliedCounts()).toEqual([65536, 500000]);
-  await expect(page.locator('#particle-count')).toHaveValue('500000');
-  for (const bad of ['500001', '65536.5', '']) {
+
+  for (const bad of ['999', '500001', '65536.5', '']) {
     await count.fill(bad);
     await count.press('Enter');
+    await count.press('Tab');
     await expect(count).toHaveAttribute('aria-invalid', 'true');
-    expect(await appliedCounts()).toEqual([65536, 500000]);
+    await expect(feedback).toHaveText('Nhập số hạt nguyên từ 1.000 đến 500.000.');
+    expect(await appliedCounts()).toEqual([65536]);
   }
-  await count.fill('65536');
-  await count.press('Tab');
-  expect(await appliedCounts()).toEqual([65536, 500000, 65536]);
-  await expect(count).not.toHaveAttribute('aria-invalid', 'true');
+  await page.clock.install();
+  await page.clock.fastForward(10_000);
+  await expect(feedback).toBeVisible();
+  await page.locator('#speed').fill('2');
+  await expect(count).toHaveValue('65536');
+  await expect(feedback).toBeEmpty();
+  await expect(count).not.toHaveAttribute('aria-invalid');
+
+  for (const [raw, value] of [['1000', 1000], ['5e5', 500000], ['65536', 65536]] as const) {
+    await count.fill(raw);
+    const prior = await appliedCounts();
+    await count.press('Enter');
+    await expect(count).toBeFocused();
+    await count.press('Tab');
+    expect(await appliedCounts()).toEqual([...prior, value]);
+    await expect(page.locator('#particle-count')).toHaveValue(String(value));
+    await expect(count).toHaveValue(String(value));
+    await expect(feedback).toBeEmpty();
+  }
+});
+
+test('exact count follows import and defaults and restores the applied value on rejection', async ({ page }) => {
+  await page.goto(fixturePage);
+  const count = page.locator('#particle-count-exact');
+  const feedback = page.locator('#particle-count-error');
+  await count.fill('999');
+  await count.press('Enter');
+  const config = cloneConfig(DEFAULT_CONFIG);
+  config.simulation.particleCount = 2000;
+  await page.locator('#preset-file').setInputFiles({
+    name: 'count.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 2, app: '3D-WEB-05', config })),
+  });
+  await expect(count).toHaveValue('2000');
+  await expect(feedback).toBeEmpty();
+  await page.locator('#restore-defaults').click();
+  await expect(count).toHaveValue('65536');
+  await page.evaluate(() => {
+    window.uiTest.port.applyConfig = () => { throw new Error('private renderer detail'); };
+  });
+  await count.fill('1000');
+  await count.press('Enter');
+  await expect(count).toHaveValue('65536');
   await expect(page.locator('#particle-count')).toHaveValue('65536');
+  await expect(feedback).toHaveText('Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.');
+  await count.press('Tab');
+  await expect(feedback).toBeVisible();
 });
