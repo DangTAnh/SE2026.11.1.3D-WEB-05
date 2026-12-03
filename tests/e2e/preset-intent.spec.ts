@@ -196,3 +196,21 @@ test('loading a showcase preset supersedes a pending file read', async ({ page }
   await expect(page.locator('#preset-file')).toHaveValue('');
   expect(await page.evaluate(() => window.toastChanges)).not.toContain('Đã nhập preset hợp lệ.');
 });
+test('all showcase presets export as strict v2 and reload from intact source', async ({ page }) => {
+  const { SHOWCASE_PRESETS } = await import('../../src/presets/gallery.ts');
+  const { parsePresetDocument, serializePresetDocument } = await import('../../src/presets/preset.ts');
+  expect(SHOWCASE_PRESETS).toHaveLength(5);
+  for (const item of SHOWCASE_PRESETS) {
+    const expected = item.document;
+    expect(parsePresetDocument(serializePresetDocument(expected))).toEqual(expected);
+    await openStudioTab(page, 'presets');
+    const button = page.getByRole('button', { name: new RegExp(expected.name!) });
+    await button.click();
+    expect(parsePresetDocument(serializePresetDocument(await exported(page)))).toEqual(expected);
+    await openStudioTab(page, 'sim');
+    await page.locator('#speed').fill(expected.config.simulation.speed === 1 ? '2' : '1');
+    await openStudioTab(page, 'presets');
+    await button.click();
+    expect(await exported(page)).toEqual(expected);
+  }
+});

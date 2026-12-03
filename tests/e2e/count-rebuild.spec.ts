@@ -84,6 +84,10 @@ async function studioVisibleExtent(page: Page, canvas: Locator): Promise<{ width
   // The Studio canvas is already in the viewport. Capture its compositor pixels
   // directly so a software-GL frame backlog cannot stall locator scroll/stability.
   const session = await page.context().newCDPSession(page);
+  const mask = await page.addStyleTag({ content: `
+    #lab-shell > :not(.studio-viewport),
+    .studio-viewport > :not(canvas#preview-canvas) { display: none !important; }
+  ` });
   try {
     const { data } = await session.send('Page.captureScreenshot', {
       format: 'png',
@@ -93,7 +97,8 @@ async function studioVisibleExtent(page: Page, canvas: Locator): Promise<{ width
     });
     return await measureVisibleExtent(page, Buffer.from(data, 'base64'));
   } finally {
-    await session.detach();
+    try { await mask.evaluate(style => style.parentNode?.removeChild(style)); }
+    finally { await session.detach(); }
   }
 }
 
@@ -125,6 +130,38 @@ const CASES: RebuildCase[] = [
   { backend: 'webgpu', mode: 'attractor', from: 1000, to: 2000 },
   { backend: 'webgpu', mode: 'vortex', from: 3000, to: 1000 },
 ];
+
+test('Studio pixel oracle rejects an empty canvas and a collapsed cloud under HUD pixels', async ({ page }) => {
+  await page.goto('/tests/e2e/fixtures/renderer-port.html');
+  const canvas = page.locator('#preview-canvas');
+  await canvas.evaluate((node: HTMLCanvasElement) => {
+    node.width = 600;
+    node.height = 400;
+    const ctx = node.getContext('2d')!;
+    ctx.fillStyle = '#091017';
+    ctx.fillRect(0, 0, node.width, node.height);
+    const overlay = document.createElement('div');
+    Object.assign(overlay.style, {
+      position: 'absolute', top: '35%', left: '35%', width: '30%', height: '30%',
+      backgroundColor: '#fff',
+    });
+    document.querySelector('#studio-hud')!.append(overlay);
+  });
+  const contaminated = await visibleExtent(page, canvas);
+  expect(contaminated.width).toBeGreaterThan(100);
+  expect(contaminated.height).toBeGreaterThan(100);
+  expect(await studioVisibleExtent(page, canvas)).toEqual({ width: 0, height: 0 });
+
+  await canvas.evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(300, 200, 3, 3);
+  });
+  const collapsed = await studioVisibleExtent(page, canvas);
+  expect(collapsed.width).toBeGreaterThan(0);
+  expect(collapsed.width).toBeLessThan(100);
+  expect(collapsed.height).toBeLessThan(100);
+});
 
 test.describe('count rebuild with the real adapter (#103)', () => {
   test.skip(({ isMobile }) => isMobile, 'GPU readback runs once on desktop Chromium');

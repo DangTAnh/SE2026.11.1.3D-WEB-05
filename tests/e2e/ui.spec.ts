@@ -27,7 +27,7 @@ test('luồng điều khiển chính hoạt động và không tràn ngang', asy
   await page.locator('#mode-vortex').click();
   await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#scene-mode')).toHaveText('VORTEX FIELD');
-  await expect(page.locator('#strength-label')).toHaveText('Vortex strength');
+  await expect(page.locator('#strength-label')).toHaveText('Lực xoáy (Vortex)');
 
   await openStudioTab(page, 'visual');
   await page.locator('#visual-particle-color').fill('#ff8800');
@@ -248,5 +248,63 @@ test('tạo ảnh minh chứng desktop/mobile theo fixture @evidence', async ({ 
       path: path.join(screenshotDir, evidence.file),
       animations: 'disabled',
     });
+  }
+});
+test('Studio shortcut guards, HUD recovery and fullscreen rejection', async ({ page }) => {
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const toggle = page.locator('#studio-inspector-toggle');
+  const speed = page.locator('#speed');
+  await speed.focus();
+  await page.keyboard.press('h');
+  await page.keyboard.press('2');
+  await expect(page.locator('#studio-hud')).toBeVisible();
+  await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
+  await speed.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.dispatchEvent('keydown', { key: 'h', isComposing: true, bubbles: true });
+  await expect(page.locator('#studio-hud')).toBeVisible();
+  await page.keyboard.press('2');
+  await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  const restore = page.locator('#studio-show-hud');
+  await expect(restore).toBeFocused();
+  await restore.click();
+  await expect(page.locator('#studio-hide-hud')).toBeFocused();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#lab-shell')!.requestFullscreen =
+      () => Promise.reject(new Error('Fullscreen denied'));
+  });
+  const theater = page.locator('#studio-theater');
+  await theater.click();
+  await expect(theater).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#lab-shell')).toHaveAttribute('data-theater', '');
+  await theater.click();
+  await expect(theater).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('compact Studio keeps controls and telemetry clear of feedback at narrow sizes', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(fixturePage);
+    await openStudioTab(page, 'presets');
+    await page.getByRole('button', { name: /Minimal Blueprint/ }).click();
+    await expect(page.locator('#toast')).toBeVisible();
+    const rectangles = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const { top, right, bottom, left } = document.querySelector(selector)!.getBoundingClientRect();
+        return { top, right, bottom, left };
+      };
+      return { toast: rect('#toast'), panel: rect('.settings'), telemetry: rect('.studio-telemetry'),
+        scrollWidth: document.documentElement.scrollWidth };
+    });
+    const separate = (a: typeof rectangles.toast, b: typeof rectangles.panel) =>
+      a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    expect(rectangles.scrollWidth).toBe(width);
+    expect(separate(rectangles.toast, rectangles.panel)).toBe(true);
+    expect(separate(rectangles.telemetry, rectangles.panel)).toBe(true);
+    expect(separate(rectangles.toast, rectangles.telemetry)).toBe(true);
+    await page.locator('#export-preset').scrollIntoViewIfNeeded();
+    await expect(page.locator('#import-preset')).toBeInViewport();
   }
 });
