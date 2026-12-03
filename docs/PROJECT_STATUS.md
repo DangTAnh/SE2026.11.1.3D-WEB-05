@@ -1,5 +1,28 @@
 # PROJECT STATUS — 3D-WEB-05
 
+## 03/12/2026 — Release checkpoint after #70 (`dev` → `main`)
+
+- PR #70 merged on 27/11/2026. The deployed SHA is
+  `ff98d63f7f586ee4f3737b6bd6010471eff8233c`, which is both the merge commit
+  and the current `main` head.
+- [Deploy run 46054228420](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/46054228420)
+  at `ff98d63` succeeded; its build job runs the full `npm run verify` before
+  publishing. The push-triggered
+  [CI run 46054228460](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/46054228460)
+  at the same SHA was cancelled, and
+  [CodeQL 46054228988](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/46054228988)
+  passed.
+- Live URL <https://dangtanh.github.io/SE2026.11.1.3D-WEB-05/> responds HTTP 200
+  and serves the "GPU Particle Lab · UI Prototype" document from the Pages
+  project path.
+- NOT_RUN, not a pass: interactive desktop/mobile smoke against the live URL
+  (canvas render, actual backend label, preset round-trip, pause/reset, console
+  output). No interactive browser session was executed for this checkpoint; the
+  CI E2E suite runs against a local dev server, not the deployed URL.
+- #65 issue templates are visible on the default branch:
+  `.github/ISSUE_TEMPLATE/{bug.md,decision.md,task.md,config.yml}`.
+- Tag `v1.0.0` is applied at `ff98d63`; it is the only tag on the remote.
+
 ## 25/11/2026 — Release review follow-up after #114/#115
 
 - Normally merge `dev@2b306ad` into the published Issue #59 documentation branch
