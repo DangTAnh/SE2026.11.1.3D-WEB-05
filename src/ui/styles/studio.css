@@ -71,6 +71,8 @@
 .studio-actions, .studio-dock { padding: 4px; }
 .studio-actions button, .studio-dock button { pointer-events: auto; }
 .studio-actions button { display: grid; width: 44px; padding: 0; place-items: center; }
+.studio-actions #studio-inspector-toggle { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 10px; }
+.toolbar-label { font-size: 12px; }
 .studio-dock {
   position: absolute;
   left: 50%;
@@ -94,14 +96,14 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
   padding: 8px 10px;
   gap: 10px;
 }
-.metric { min-width: 112px; font-size: 10px; color: var(--ui-muted); }
+.metric { min-width: 112px; font-size: 11px; color: var(--ui-muted); }
 .metric + .metric { padding-left: 10px; border-left: 1px solid var(--ui-border); }
 .metric > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
-.metric strong { font-size: 11px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.metric strong { font-size: 12px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
 .metric svg { display: block; width: 100%; height: 22px; margin-block: 2px; border-bottom: 1px solid var(--ui-border); }
 .metric path { fill: none; stroke: var(--ui-accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .metric + .metric path { stroke: var(--ui-success); }
-.metric small { font-size: 10px; }
+.metric small { font-size: 11px; }
 
 .runtime-notice {
   position: absolute;
@@ -150,10 +152,13 @@ kbd { padding: 2px 4px; border: 1px solid var(--ui-border); border-radius: 3px; 
   .lab-shell { --edge: 8px; }
   .studio-header { gap: 4px; }
   .studio-actions { gap: 2px; padding: 2px; }
+  .studio-actions #studio-inspector-toggle { width: 44px; padding: 0; }
+  .toolbar-label { display: none; }
   .studio-brand { padding: 6px; }
   .studio-brand h1 { font-size: 13px; }
   .studio-telemetry { padding: 5px 7px; gap: 7px; }
   .metric { min-width: 89px; }
+  .metric small { font-size: 10px; }
   .metric + .metric { padding-left: 7px; }
   .metric svg { height: 13px; }
   .runtime-notice { top: calc(var(--top) + 73px); }

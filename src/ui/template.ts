@@ -29,7 +29,7 @@ export function createLabMarkup(): string {
           <div class="studio-actions studio-surface" role="group" aria-label="Công cụ Studio">
             <button id="studio-theater" type="button" aria-label="Toàn màn hình" title="Toàn màn hình (F)" aria-keyshortcuts="F" aria-pressed="false">${icon('theater')}</button>
             <button id="studio-hide-hud" type="button" aria-label="Ẩn HUD" title="Ẩn HUD (H)" aria-keyshortcuts="H">${icon('hud')}</button>
-            <button id="studio-inspector-toggle" type="button" aria-label="Inspector" title="Inspector ([ / ])" aria-expanded="false" aria-controls="studio-inspector">${icon('inspector')}</button>
+            <button id="studio-inspector-toggle" type="button" aria-label="Inspector" title="Inspector ([ / ])" aria-expanded="false" aria-controls="studio-inspector">${icon('inspector')}<span class="toolbar-label">Inspector</span></button>
             <button id="studio-shortcuts" type="button" aria-label="Phím tắt" title="Phím tắt (?)" aria-haspopup="dialog">${icon('help')}</button>
           </div>
         </header>
