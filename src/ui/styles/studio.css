@@ -36,12 +36,8 @@
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius);
 }
-@supports (backdrop-filter: blur(8px)) {
-  .studio-actions, .studio-dock {
-    background: rgb(18 22 28 / 94%);
-    backdrop-filter: blur(8px);
-  }
-}
+/* Opaque chrome keeps contrast stable without sampling the changing GPU canvas. */
+.studio-readouts { display: contents; }
 
 .studio-header {
   position: absolute;
@@ -51,14 +47,14 @@
   align-items: flex-start;
   gap: 8px;
 }
-.studio-brand { padding: 8px 12px; min-width: 0; }
-.studio-brand h1 { font-size: 15px; font-weight: 680; line-height: 1.25; }
+.studio-brand { padding: 9px 13px; min-width: 0; border-left: 3px solid var(--ui-accent); }
+.studio-brand h1 { font-size: 17px; font-weight: 700; line-height: 1.25; }
 .studio-state {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ui-muted);
   margin-top: 4px;
 }
@@ -71,7 +67,7 @@
 .studio-actions, .studio-dock { padding: 4px; }
 .studio-actions button, .studio-dock button { pointer-events: auto; }
 .studio-actions button { display: grid; width: 44px; padding: 0; place-items: center; }
-.studio-actions #studio-inspector-toggle { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 10px; }
+.studio-actions button:has(.toolbar-label) { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 10px; }
 .toolbar-label { font-size: 12px; }
 .studio-dock {
   position: absolute;
@@ -92,14 +88,21 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 .studio-telemetry {
   position: absolute;
   inset: auto auto var(--bottom) var(--left);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
   padding: 8px 10px;
-  gap: 10px;
+}
+.telemetry-caption {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ui-muted);
 }
 .metric { min-width: 112px; font-size: 11px; color: var(--ui-muted); }
 .metric + .metric { padding-left: 10px; border-left: 1px solid var(--ui-border); }
 .metric > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
-.metric strong { font-size: 12px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.metric strong { font-size: 14px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
 .metric svg { display: block; width: 100%; height: 22px; margin-block: 2px; border-bottom: 1px solid var(--ui-border); }
 .metric path { fill: none; stroke: var(--ui-accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .metric + .metric path { stroke: var(--ui-success); }
@@ -141,28 +144,48 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 kbd { padding: 2px 4px; border: 1px solid var(--ui-border); border-radius: 3px; }
 
 .lab-shell[data-theater] .studio-hud { visibility: hidden; }
+.lab-shell[data-theater] .studio-readouts { visibility: hidden; }
 .lab-shell[data-theater] .studio-actions { visibility: visible; }
-.lab-shell[data-theater] .studio-actions button:not(#studio-theater) { visibility: hidden; }
+.lab-shell[data-theater] .studio-actions button:not(#studio-theater) { display: none; }
 .lab-shell[data-theater] #studio-hud[hidden] + #studio-show-hud { visibility: visible; }
 
 @media (max-width: 940px) {
   .studio-telemetry { bottom: calc(var(--bottom) + 63px); }
 }
+@media (max-width: 760px) {
+  .studio-actions button:has(.toolbar-label) { width: 44px; padding: 0; }
+  .toolbar-label { display: none; }
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  .studio-readouts {
+    position: absolute;
+    inset: calc(var(--top) + 57px) auto auto var(--left);
+    display: grid;
+    justify-items: start;
+    gap: 5px;
+    max-width: calc(100% - var(--left) - var(--right));
+  }
+
+  .studio-readouts > :not([hidden]) { position: static; translate: none; }
+  .studio-telemetry { grid-row: 1; width: max-content; max-width: 100%; padding: 5px 7px; gap: 3px 7px; }
+  .metric { min-width: 82px; }
+  .metric + .metric { padding-left: 7px; }
+  .metric svg { height: 13px; }
+  .metric strong { font-size: 12px; }
+  .metric small, .telemetry-caption { font-size: 10px; }
+  .runtime-notice { width: min(280px, 100%); }
+  .toast { padding: 7px 9px; max-width: 100%; font-size: 12px; }
+}
+
+@media (max-height: 520px) and (min-width: 641px) {
+  .studio-readouts { max-width: min(42vw, 310px); }
+}
+
 @media (max-width: 640px) {
   .lab-shell { --edge: 8px; }
   .studio-header { gap: 4px; }
   .studio-actions { gap: 2px; padding: 2px; }
-  .studio-actions #studio-inspector-toggle { width: 44px; padding: 0; }
-  .toolbar-label { display: none; }
   .studio-brand { padding: 6px; }
   .studio-brand h1 { font-size: 13px; }
-  .studio-telemetry { padding: 5px 7px; gap: 7px; }
-  .metric { min-width: 89px; }
-  .metric small { font-size: 10px; }
-  .metric + .metric { padding-left: 7px; }
-  .metric svg { height: 13px; }
-  .runtime-notice { top: calc(var(--top) + 73px); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .studio-actions, .studio-dock { background: var(--ui-surface); backdrop-filter: none; }
 }

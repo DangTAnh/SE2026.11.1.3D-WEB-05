@@ -50,7 +50,7 @@ export function renderLabControls(config: LabConfig): void {
   byId<HTMLOutputElement>('particle-color-value').textContent = config.rendering.particleColor.toUpperCase();
   byId<HTMLOutputElement>('strength-value').textContent = formatNumber(strength);
   byId<HTMLElement>('strength-label').textContent =
-    config.mode === 'attractor' ? 'Attractor strength' : 'Vortex strength';
+    config.mode === 'attractor' ? 'Lực hút (Attractor)' : 'Lực xoáy (Vortex)';
   byId<HTMLElement>('mode-description').textContent = config.mode === 'attractor'
     ? 'Particle chuyển động theo quỹ đạo tiếp tuyến quanh tâm.'
     : 'Particle xoáy quanh tâm (minh họa).';
@@ -116,7 +116,12 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     name.textContent = preset.document.name ?? '';
     const description = document.createElement('small');
     description.textContent = preset.description;
-    button.append(swatch, name, description);
+    const metadata = document.createElement('span');
+    metadata.className = 'gallery-meta';
+    const { mode, simulation } = preset.document.config;
+    const modeLabel = mode === 'vortex' ? 'Vortex' : 'Attractor';
+    metadata.textContent = `${modeLabel} · ${formatNumber(simulation.particleCount)} hạt · ${formatNumber(simulation.speed)}×`;
+    button.append(swatch, name, metadata, description);
     gallery.append(button);
     listen(button, 'click', () => {
       invalidateImport();

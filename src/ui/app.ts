@@ -50,8 +50,8 @@ export function mountLabUI(
 
   const toast = createToastController();
   const disposeStudio = bindStudio();
-  const fpsHistory = createSparkline(byId<SVGPathElement>('fps-history'));
-  const gpuHistory = createSparkline(byId<SVGPathElement>('gpu-history'));
+  const fpsHistory = createSparkline(byId<SVGPathElement>('fps-history'), 5);
+  const gpuHistory = createSparkline(byId<SVGPathElement>('gpu-history'), 0.1);
   const clearHistory = (): void => {
     fpsHistory.clear();
     gpuHistory.clear();
