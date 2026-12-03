@@ -5,6 +5,7 @@ import {
   type LabConfig,
   type PresetDocument,
 } from '../../presets/preset.ts';
+import { SHOWCASE_PRESETS } from '../../presets/gallery.ts';
 import { byId } from '../dom.ts';
 import type { ToastTone } from '../notifications.ts';
 
@@ -30,6 +31,15 @@ export function renderLabControls(config: LabConfig): void {
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
+  byId<HTMLInputElement>('background-color').value = config.rendering.backgroundColor;
+  byId<HTMLInputElement>('opacity').value = String(config.rendering.opacity);
+  byId<HTMLInputElement>('additive-blend').checked = config.rendering.additiveBlend;
+  byId<HTMLInputElement>('camera-enabled').checked = config.camera.enabled;
+  byId<HTMLInputElement>('camera-auto-rotate').checked = config.camera.autoRotate;
+  byId<HTMLInputElement>('camera-auto-rotate').disabled = !config.camera.enabled;
+  byId<HTMLInputElement>('camera-distance').value = String(config.camera.distance);
+  byId<HTMLOutputElement>('opacity-value').textContent = formatNumber(config.rendering.opacity);
+  byId<HTMLOutputElement>('camera-distance-value').textContent = formatNumber(config.camera.distance);
   byId<HTMLInputElement>('strength').value = String(strength);
   byId<HTMLSelectElement>('backend').value = config.backendPreference;
 
@@ -71,6 +81,51 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     element.addEventListener(event, guarded);
     disposers.push(() => element.removeEventListener(event, guarded));
   };
+
+  const visualChanges: Record<string, (next: LabConfig, input: HTMLInputElement) => void> = {
+    'background-color': (next, input) => { next.rendering.backgroundColor = input.value; },
+    opacity: (next, input) => { next.rendering.opacity = input.valueAsNumber; },
+    'additive-blend': (next, input) => { next.rendering.additiveBlend = input.checked; },
+    'camera-enabled': (next, input) => { next.camera.enabled = input.checked; },
+    'camera-auto-rotate': (next, input) => { next.camera.autoRotate = input.checked; },
+    'camera-distance': (next, input) => { next.camera.distance = input.valueAsNumber; },
+  };
+  for (const [id, apply] of Object.entries(visualChanges)) {
+    const input = byId<HTMLInputElement>(id);
+    listen(input, 'input', () => {
+      invalidateImport();
+      const next = cloneConfig(callbacks.getConfig());
+      apply(next, input);
+      callbacks.updateConfig(next);
+    });
+  }
+
+  const gallery = byId<HTMLElement>('gallery-list');
+  gallery.replaceChildren();
+  for (const preset of SHOWCASE_PRESETS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'gallery-item';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.backgroundColor = preset.document.config.rendering.particleColor;
+    swatch.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('strong');
+    name.textContent = preset.document.name ?? '';
+    const description = document.createElement('small');
+    description.textContent = preset.description;
+    button.append(swatch, name, description);
+    gallery.append(button);
+    listen(button, 'click', () => {
+      invalidateImport();
+      try {
+        callbacks.importPresetDocument(parsePresetDocument(JSON.stringify(preset.document)));
+        callbacks.notify('Đã tải preset ' + name.textContent + '.');
+      } catch (error) {
+        callbacks.notify(error instanceof Error ? error.message : 'Không thể tải preset.', 'error');
+      }
+    });
+  }
 
   const numericFields = {
     speed: 'speed',

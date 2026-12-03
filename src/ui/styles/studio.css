@@ -1,0 +1,163 @@
+.lab-shell {
+  --edge: 16px;
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--ui-bg);
+}
+
+.studio-viewport,
+.studio-hud { position: absolute; inset: 0; }
+.studio-viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.studio-hud { pointer-events: none; }
+.renderer-unavailable {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: 85%;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 10px 14px;
+  background: var(--ui-surface);
+  color: var(--ui-danger);
+  text-align: center;
+  pointer-events: none;
+}
+.studio-surface, dialog {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+@supports (backdrop-filter: blur(8px)) {
+  .studio-actions, .studio-dock {
+    background: rgb(18 22 28 / 94%);
+    backdrop-filter: blur(8px);
+  }
+}
+
+.studio-header {
+  position: absolute;
+  inset: var(--top) var(--right) auto var(--left);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.studio-brand { padding: 8px 12px; min-width: 0; }
+.studio-brand h1 { font-size: 15px; font-weight: 680; line-height: 1.25; }
+.studio-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  font-size: 10px;
+  color: var(--ui-muted);
+  margin-top: 4px;
+}
+.studio-state strong { color: var(--ui-text); font-size: 11px; font-weight: 600; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ui-success); }
+[data-runtime-phase='initializing'] .status-dot, [data-runtime-phase='fallback'] .status-dot { background: var(--ui-warning); }
+[data-runtime-phase='error'] .status-dot, [data-runtime-phase='unsupported'] .status-dot { background: var(--ui-danger); }
+
+.studio-actions, .studio-dock, .mode-switch, .playback { display: flex; gap: 4px; }
+.studio-actions, .studio-dock { padding: 4px; }
+.studio-actions button, .studio-dock button { pointer-events: auto; }
+.studio-actions button { display: grid; width: 44px; padding: 0; place-items: center; }
+.studio-dock {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  translate: -50% 0;
+  max-width: calc(100% - var(--left) - var(--right));
+  gap: 8px;
+}
+.mode-switch { padding-right: 8px; border-right: 1px solid var(--ui-border); }
+.playback #toggle-preview { min-width: 44px; }
+button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded='true'] {
+  background: #183444;
+  color: #b5e9ff;
+  border-color: #4a829d;
+}
+
+.studio-telemetry {
+  position: absolute;
+  inset: auto auto var(--bottom) var(--left);
+  display: flex;
+  padding: 8px 10px;
+  gap: 10px;
+}
+.metric { min-width: 112px; font-size: 10px; color: var(--ui-muted); }
+.metric + .metric { padding-left: 10px; border-left: 1px solid var(--ui-border); }
+.metric > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.metric strong { font-size: 11px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
+.metric svg { display: block; width: 100%; height: 22px; margin-block: 2px; border-bottom: 1px solid var(--ui-border); }
+.metric path { fill: none; stroke: var(--ui-accent); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.metric + .metric path { stroke: var(--ui-success); }
+.metric small { font-size: 10px; }
+
+.runtime-notice {
+  position: absolute;
+  inset: calc(var(--top) + 66px) auto auto var(--left);
+  width: min(310px, calc(100% - var(--left) - var(--right)));
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.runtime-notice strong { color: var(--ui-text); }
+.runtime-notice[data-tone='warning'] strong { color: var(--ui-warning); }
+.runtime-notice[data-tone='error'] strong { color: var(--ui-danger); }
+
+.studio-show-hud, .toast { position: absolute; z-index: 2; }
+.studio-show-hud { inset: auto var(--right) var(--bottom) auto; display: flex; gap: 8px; align-items: center; }
+.toast {
+  inset: auto auto calc(var(--bottom) + 64px) 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - var(--left) - var(--right));
+  padding: 9px 12px;
+  pointer-events: none;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+.toast[data-tone='error'] { border-color: #a15c68; color: #ffdbe1; }
+
+#studio-help-dialog { color: var(--ui-text); padding: 0; width: min(370px, 92vw); }
+#studio-help-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+#studio-help-dialog dl { display: grid; grid-template-columns: minmax(58px, auto) 1fr; gap: 9px 14px; margin: 0; padding: 14px; }
+#studio-help-dialog dd { margin: 0; }
+kbd { padding: 2px 4px; border: 1px solid var(--ui-border); border-radius: 3px; }
+
+.lab-shell[data-theater] .studio-hud { visibility: hidden; }
+.lab-shell[data-theater] .studio-actions { visibility: visible; }
+.lab-shell[data-theater] .studio-actions button:not(#studio-theater) { visibility: hidden; }
+.lab-shell[data-theater] #studio-hud[hidden] + #studio-show-hud { visibility: visible; }
+
+@media (max-width: 940px) {
+  .studio-telemetry { bottom: calc(var(--bottom) + 63px); }
+}
+@media (max-width: 640px) {
+  .lab-shell { --edge: 8px; }
+  .studio-header { gap: 4px; }
+  .studio-actions { gap: 2px; padding: 2px; }
+  .studio-brand { padding: 6px; }
+  .studio-brand h1 { font-size: 13px; }
+  .studio-telemetry { padding: 5px 7px; gap: 7px; }
+  .metric { min-width: 89px; }
+  .metric + .metric { padding-left: 7px; }
+  .metric svg { height: 13px; }
+  .runtime-notice { top: calc(var(--top) + 73px); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .studio-actions, .studio-dock { background: var(--ui-surface); backdrop-filter: none; }
+}
