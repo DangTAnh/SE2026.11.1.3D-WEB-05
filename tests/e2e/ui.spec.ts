@@ -29,6 +29,14 @@ test('luồng điều khiển chính hoạt động và không tràn ngang', asy
   await expect(page.locator('#scene-mode')).toHaveText('VORTEX FIELD');
   await expect(page.locator('#strength-label')).toHaveText('Vortex strength');
 
+  await openStudioTab(page, 'visual');
+  await page.locator('#visual-particle-color').fill('#ff8800');
+  await openStudioTab(page, 'sim');
+  await expect(page.locator('#particle-color')).toHaveValue('#ff8800');
+  await page.locator('#particle-color').fill('#98f0a2');
+  await openStudioTab(page, 'visual');
+  await expect(page.locator('#visual-particle-color')).toHaveValue('#98f0a2');
+
   await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await expect(page.locator('#speed-value')).toContainText('2,5');

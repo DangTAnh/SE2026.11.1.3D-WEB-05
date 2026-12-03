@@ -93,6 +93,7 @@ export function createLabMarkup(): string {
               <section class="control-section">
                 <h3>Rendering</h3>
                 <label class="field-label color-label" for="background-color">Background color <input id="background-color" type="color"></label>
+                <label class="field-label color-label" for="visual-particle-color">Particle color <input id="visual-particle-color" type="color"></label>
                 ${rangeField('opacity', 'Opacity', visualFields.opacity, false)}
                 <label class="check-field"><input id="additive-blend" type="checkbox"> Additive blend</label>
               </section>

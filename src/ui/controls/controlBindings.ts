@@ -31,6 +31,7 @@ export function renderLabControls(config: LabConfig): void {
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
+  byId<HTMLInputElement>('visual-particle-color').value = config.rendering.particleColor;
   byId<HTMLInputElement>('background-color').value = config.rendering.backgroundColor;
   byId<HTMLInputElement>('opacity').value = String(config.rendering.opacity);
   byId<HTMLInputElement>('additive-blend').checked = config.rendering.additiveBlend;
@@ -83,6 +84,7 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
   };
 
   const visualChanges: Record<string, (next: LabConfig, input: HTMLInputElement) => void> = {
+    'visual-particle-color': (next, input) => { next.rendering.particleColor = input.value; },
     'background-color': (next, input) => { next.rendering.backgroundColor = input.value; },
     opacity: (next, input) => { next.rendering.opacity = input.valueAsNumber; },
     'additive-blend': (next, input) => { next.rendering.additiveBlend = input.checked; },
