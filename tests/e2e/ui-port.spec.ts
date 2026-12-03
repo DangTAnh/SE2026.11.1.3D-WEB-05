@@ -198,3 +198,29 @@ test('rejected apply preserves the previous UI config and does not reset', async
   await expect(page.locator('#toast')).not.toContainText('sensitive');
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus'))).toEqual([]);
 });
+
+
+test('exact count accepts the v2 bounds and commits only a valid integer', async ({ page }) => {
+  await page.goto(fixturePage);
+  const count = page.locator('#particle-count-exact');
+  const appliedCounts = () => page.evaluate(() => window.uiTest.port.calls
+    .filter(call => call.type === 'applyConfig').map(call => call.config?.simulation.particleCount));
+  await expect(count).toHaveValue('65536');
+  await count.fill('500000');
+  expect(await appliedCounts()).toEqual([65536]);
+  await count.press('Enter');
+  await count.press('Tab');
+  expect(await appliedCounts()).toEqual([65536, 500000]);
+  await expect(page.locator('#particle-count')).toHaveValue('500000');
+  for (const bad of ['500001', '65536.5', '']) {
+    await count.fill(bad);
+    await count.press('Enter');
+    await expect(count).toHaveAttribute('aria-invalid', 'true');
+    expect(await appliedCounts()).toEqual([65536, 500000]);
+  }
+  await count.fill('65536');
+  await count.press('Tab');
+  expect(await appliedCounts()).toEqual([65536, 500000, 65536]);
+  await expect(count).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#particle-count')).toHaveValue('65536');
+});
