@@ -64,6 +64,14 @@ Record failures, retries and limitations; do not describe an unrun check as
 passed. `?webgl=1` must be checked after a real adapter/composition root exists;
 the current no-port UI and test harness do not prove GPU fallback.
 
+The CI `load` job (`npm run test:load`) runs the in-process NFR harnesses. The
+team keeps it **advisory**: a green `verify` is the merge gate and a red `load`
+does not block a merge by itself, so a reviewer must read the load result and
+raise a failing harness as a review finding. The numbers are harness evidence,
+not real-user capacity. Making the job a required check would need a
+branch-protection change by the repository owner; if that happens, update this
+paragraph (Issue #121).
+
 ## Commits and pull requests
 
 - Write small English Conventional Commits, for example
