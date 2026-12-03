@@ -296,7 +296,7 @@ test('compact Studio keeps controls and telemetry clear of feedback at narrow si
         return { top, right, bottom, left };
       };
       return { toast: rect('#toast'), panel: rect('.settings'), telemetry: rect('.studio-telemetry'),
-        scrollWidth: document.documentElement.scrollWidth };
+        header: rect('.studio-header'), scrollWidth: document.documentElement.scrollWidth };
     });
     const separate = (a: typeof rectangles.toast, b: typeof rectangles.panel) =>
       a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
@@ -304,6 +304,7 @@ test('compact Studio keeps controls and telemetry clear of feedback at narrow si
     expect(separate(rectangles.toast, rectangles.panel)).toBe(true);
     expect(separate(rectangles.telemetry, rectangles.panel)).toBe(true);
     expect(separate(rectangles.toast, rectangles.telemetry)).toBe(true);
+    expect(separate(rectangles.header, rectangles.telemetry)).toBe(true);
     await page.locator('#export-preset').scrollIntoViewIfNeeded();
     await expect(page.locator('#import-preset')).toBeInViewport();
   }
