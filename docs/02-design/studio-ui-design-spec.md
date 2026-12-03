@@ -65,4 +65,3 @@ frontend design informed restraint; Vercel guidelines informed keyboard behavior
 Check desktop and mobile overflow, focus rings and focus recovery, exposed canvas
 gestures, tab states, fallback notices, actual/backend labels, reduced motion,
 gallery metadata, and empty or paused chart gaps with the app running.
-
