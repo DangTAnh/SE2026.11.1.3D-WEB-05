@@ -179,3 +179,18 @@ input:disabled {
     flex-direction: column;
   }
 }
+
+#particle-count-exact {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-muted);
+  border-radius: var(--ui-radius-sm);
+  font: inherit;
+}
+
+#particle-count-exact[aria-invalid='true'] { border-color: var(--ui-danger); }
+
+

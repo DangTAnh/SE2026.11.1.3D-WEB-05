@@ -27,6 +27,9 @@ export function renderLabControls(config: LabConfig): void {
   const strength = config.mode === 'attractor'
     ? config.modes.attractor.attractorStrength : config.modes.vortex.vortexStrength;
   byId<HTMLInputElement>('particle-count').value = String(config.simulation.particleCount);
+  const exactCount = byId<HTMLInputElement>('particle-count-exact');
+  exactCount.value = String(config.simulation.particleCount);
+  exactCount.removeAttribute('aria-invalid');
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
@@ -96,6 +99,38 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     callbacks.updateConfig(next);
   });
 
+  const exactCount = byId<HTMLInputElement>('particle-count-exact');
+  const commitCount = (value: number): void => {
+    const current = callbacks.getConfig();
+    if (value === current.simulation.particleCount) return;
+    const next = cloneConfig(current);
+    next.simulation.particleCount = value;
+    callbacks.updateConfig(next, true);
+  };
+  const commitExactCount = (): void => {
+    if (!exactCount.validity.valid || !Number.isInteger(exactCount.valueAsNumber)) {
+      exactCount.setAttribute('aria-invalid', 'true');
+      callbacks.notify('Số particle phải là số nguyên từ 1.000 đến 500.000.', 'error');
+      return;
+    }
+    exactCount.removeAttribute('aria-invalid');
+    if (exactCount.valueAsNumber !== callbacks.getConfig().simulation.particleCount) {
+      invalidateImport();
+      commitCount(exactCount.valueAsNumber);
+    }
+  };
+  listen(exactCount, 'input', () => {
+    invalidateImport();
+    exactCount.removeAttribute('aria-invalid');
+  });
+  listen(exactCount, 'change', commitExactCount);
+  listen(exactCount, 'keydown', (event) => {
+    const key = event as KeyboardEvent;
+    if (key.key !== 'Enter' || key.isComposing || key.repeat) return;
+    key.preventDefault();
+    commitExactCount();
+  });
+
   listen(byId<HTMLInputElement>('particle-count'), 'input', (event) => {
     invalidateImport();
     const value = Number((event.target as HTMLInputElement).value);
@@ -103,10 +138,7 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
   });
   listen(byId<HTMLInputElement>('particle-count'), 'change', (event) => {
     invalidateImport();
-    const value = Number((event.target as HTMLInputElement).value);
-    const next = cloneConfig(callbacks.getConfig());
-    next.simulation.particleCount = value;
-    callbacks.updateConfig(next, true);
+    commitCount((event.target as HTMLInputElement).valueAsNumber);
   });
   listen(byId<HTMLInputElement>('particle-color'), 'input', (event) => {
     invalidateImport();
