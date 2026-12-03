@@ -196,9 +196,9 @@ test('rejected import retains document name; accepted import retains new name if
   expect(await exportedName()).toBe('accepted name');
 });
 
-test('không có vi phạm WCAG tự động mức A/AA @a11y', async ({ page }) => {
-  await page.goto(fixturePage);
-  for (const phase of ['ready', 'fallback', 'unsupported', 'error']) {
+for (const phase of ['ready', 'fallback', 'unsupported', 'error']) {
+  test('không có vi phạm WCAG tự động mức A/AA · ' + phase + ' @a11y', async ({ page }) => {
+    await page.goto(fixturePage);
     await page.evaluate((phase) => {
       window.uiTest.setFailure(phase === 'error');
       window.uiTest.setStatus({ actual: phase === 'unsupported' ? 'unavailable'
@@ -212,8 +212,8 @@ test('không có vi phạm WCAG tự động mức A/AA @a11y', async ({ page })
         .analyze();
       expect(results.violations, 'Axe violations · ' + phase + ' · ' + tab).toEqual([]);
     }
-  }
-});
+  });
+}
 
 test('tạo ảnh minh chứng desktop/mobile theo fixture @evidence', async ({ page }, testInfo) => {
   await page.addInitScript(() => {

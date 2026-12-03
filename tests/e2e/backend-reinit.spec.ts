@@ -1,4 +1,4 @@
-import { openStudioTab } from '../support/studioNavigation.ts';
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 
 const fixture = '/tests/e2e/fixtures/backend-session.html';
@@ -213,8 +213,9 @@ test('initial unavailable retry does not start without user intent', async ({ pa
   expect(await page.evaluate(() => window.sessionTest.ports[2]!.getStatus().running)).toBe(true);
 });
 
-test('production applies WebGL2, WebGPU and Auto without reload and resumes after re-init', async ({ page }) => {
+test('production applies WebGL2, WebGPU and Auto without reload and resumes after re-init', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   const webgl2Available = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
   if (!webgl2Available) {
@@ -223,10 +224,10 @@ test('production applies WebGL2, WebGPU and Auto without reload and resumes afte
   }
   test.skip(!webgl2Available, 'WebGL2 is unavailable in this browser; production unsupported UI was verified.');
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2', { timeout: 20000 });
+  await page.locator('#toggle-preview').click();
   await openStudioTab(page, 'sim');
   await page.locator('#particle-count').fill('1000');
   await page.locator('#speed').fill('2.5');
-  await page.locator('#toggle-preview').click();
   const documentId = await page.evaluate(() => performance.timeOrigin);
   for (const preference of ['webgpu', 'auto', 'webgl2']) {
     const canvas = await page.locator('#preview-canvas').elementHandle();

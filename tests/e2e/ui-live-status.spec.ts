@@ -1,12 +1,13 @@
-import { openStudioTab } from '../support/studioNavigation.ts';
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 
 const fixturePage = '/tests/e2e/fixtures/renderer-port.html';
 
-test('production WebGL2 shows live FPS and clears metrics when paused', async ({ page }, testInfo) => {
+test('production WebGL2 shows live FPS and clears metrics when paused', async ({ page, isMobile }, testInfo) => {
   // Initialize the real 65536 default before reducing the status workload.
   // Match production smoke budget so slow software GL leaves time to pause.
   test.setTimeout(90_000);
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   // Probe in-page without transferring an ElementHandle over the connection.
   const supported = await page.evaluate(() =>
