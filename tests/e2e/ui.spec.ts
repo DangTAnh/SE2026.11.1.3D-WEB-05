@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { cloneConfig, DEFAULT_CONFIG } from '../../src/presets/preset.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
@@ -20,7 +21,7 @@ const validPreset = {
 test('luồng điều khiển chính hoạt động và không tràn ngang', async ({ page }) => {
   await page.goto(fixturePage);
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Make motion');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('GPU Particle Lab');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
 
   await page.locator('#mode-vortex').click();
@@ -28,9 +29,11 @@ test('luồng điều khiển chính hoạt động và không tràn ngang', asy
   await expect(page.locator('#scene-mode')).toHaveText('VORTEX FIELD');
   await expect(page.locator('#strength-label')).toHaveText('Vortex strength');
 
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await expect(page.locator('#speed-value')).toContainText('2,5');
 
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#speed-value')).toContainText('1,2');
@@ -88,6 +91,7 @@ test('preset export tạo JSON đúng schema', async ({ page }) => {
   await page.goto(fixturePage);
 
   const downloadPromise = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
   await page.locator('#export-preset').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('particle-lab-attractor-preset.json');
@@ -112,13 +116,16 @@ test('named v2 document survives edits and simulation reset; defaults clear meta
   await expect(page.locator('#toast')).toHaveText('Đã nhập preset hợp lệ.');
   await expect(page.locator('#particle-count')).toHaveValue('65536');
   await expect(page.locator('#strength')).toHaveValue('2.345');
+  await openStudioTab(page, 'sim');
   await page.locator('#strength').fill('3.123');
   await page.locator('#mode-attractor').click();
   await expect(page.locator('#strength')).toHaveValue('1.234');
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.123');
   await page.locator('#reset-preview').click();
   const exportDocument = async () => {
     const pending = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await pending;
     return JSON.parse(await readFile((await download.path())!, 'utf8')) as typeof document;
@@ -132,6 +139,7 @@ test('named v2 document survives edits and simulation reset; defaults clear meta
     .filter(c => c.type === 'applyConfig').map(c => c.config));
   expect(engineConfigs.every(config => !Object.hasOwn(config!, 'name'))).toBe(true);
 
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   const defaults = await exportDocument();
   expect(defaults).not.toHaveProperty('name');
@@ -154,6 +162,7 @@ test('rejected import retains document name; accepted import retains new name if
   };
   const exportedName = async () => {
     const pending = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await pending;
     return (JSON.parse(await readFile((await download.path())!, 'utf8')) as { name?: string }).name;
@@ -188,11 +197,13 @@ test('không có vi phạm WCAG tự động mức A/AA @a11y', async ({ page })
         : phase === 'fallback' ? 'webgl2' : 'webgpu' });
     }, phase);
     await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', phase);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-
-    expect(results.violations, `Axe violations tại ${phase}`).toEqual([]);
+    for (const tab of ['sim', 'visual', 'presets'] as const) {
+      await openStudioTab(page, tab);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations, 'Axe violations · ' + phase + ' · ' + tab).toEqual([]);
+    }
   }
 });
 

@@ -18,7 +18,7 @@ test('production WebGL2 shows live FPS and clears metrics when paused', async ({
   // rendering it here makes screenshot/click latency dominate this status test.
   await page.locator('#particle-count').fill('1000');
   await expect(page.locator('#runtime-fps')).toHaveText(/^\d+ FPS$/, { timeout: 20_000 });
-  await expect(page.locator('#runtime-fps-detail')).toHaveText('Dữ liệu từ renderer');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Chưa xác định độ mới');
   await page.screenshot({ path: testInfo.outputPath('live-webgl2.png') });
   await page.locator('#toggle-preview').click();
   await expect(page.locator('#runtime-fps')).toHaveText('—');

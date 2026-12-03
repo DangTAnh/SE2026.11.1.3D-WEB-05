@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 /**
  * #103 — a particle-count rebuild must present initialized particles, also
  * while the preview is paused.
@@ -193,7 +194,9 @@ test.describe('count rebuild through the production UI (#103)', () => {
     const canvas = page.locator('#preview-canvas');
     const before = await visibleExtent(page, canvas);
 
+    await openStudioTab(page, 'sim');
     await page.locator('#particle-count').fill('1000');
+    await openStudioTab(page, 'sim');
     await page.locator('#particle-count').press('Tab');
     await expect(page.locator('#particle-count-value')).toContainText('1.000');
     await page.waitForTimeout(500);
@@ -219,6 +222,7 @@ test.describe('count rebuild through the production UI (#103)', () => {
     // Round-trip the app's own export so only count and mode change and the
     // backend preference stays as-is (applyConfig path, no re-init).
     const downloadPromise = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await downloadPromise;
     const exported = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));

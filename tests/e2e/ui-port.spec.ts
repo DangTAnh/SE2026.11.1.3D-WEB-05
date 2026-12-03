@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 import { cloneConfig, DEFAULT_CONFIG } from '../../src/presets/preset.ts';
 
@@ -44,6 +45,7 @@ test('each control change applies once; mode resets and particle count rebuilds 
   const initialCalls = await page.evaluate(() => window.uiTest.port.calls);
   expect(initialCalls[0]).toEqual({ type: 'init', target: { width: 800, height: 600, pixelRatio: 1 } });
   expect(initialCalls.filter(c => c.type === 'applyConfig').length).toBe(1);
+  await openStudioTab(page, 'sim');
   const cases = [
     { id: '#speed', value: '2.5', expected: { simulation: { speed: 2.5 } } },
     { id: '#particle-size', value: '4', expected: { simulation: { particleSize: 4 } } },
@@ -63,6 +65,7 @@ test('each control change applies once; mode resets and particle count rebuilds 
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['applyConfig', 'reset']);
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  await openStudioTab(page, 'sim');
   await page.locator('#backend').selectOption('webgl2');
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['applyConfig']);
@@ -82,8 +85,10 @@ test('pause, resume, reset and defaults use the port; unmount and unload dispose
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['pause', 'start', 'reset']);
 
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['applyConfig', 'reset']);
@@ -191,6 +196,7 @@ test('rejected apply preserves the previous UI config and does not reset', async
     window.uiTest.port.calls.length = 0;
     window.uiTest.port.applyConfig = () => { throw new Error('sensitive backend detail'); };
   });
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await expect(page.locator('#speed')).toHaveValue('1.2');
   await expect(page.locator('#speed-value')).toContainText('1,2');
