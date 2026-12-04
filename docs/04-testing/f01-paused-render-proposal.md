@@ -37,6 +37,15 @@ event used by damping. The base renderer does not enable damping.
 The existing production regressions cover paused import/count rebuild,
 backend re-initialization, context loss and timing read failures.
 
+The #103 readback fixture previously waited for three actual draw calls at
+startup and after a paused rebuild, then waited for three more during the
+idle check. That assumption timed out with the on-demand renderer. The
+proposed fixture waits for an actual presentation tied to each initialization
+or rebuild and then samples again after three animation callbacks. It still
+validates the same GPU position buffer, visual extent, unchanged paused
+positions and running render counts. TV5 review of the fixture is required
+alongside the renderer change.
+
 ## Owner decisions
 
 1. Confirm the invalidation list for the current renderer and run this

@@ -182,7 +182,7 @@ test.describe('count rebuild with the real adapter (#103)', () => {
       // Backend availability is established, never assumed.
       test.skip(status.actual !== testCase.backend, `${testCase.backend} unavailable here (actual=${status.actual}); NOT_RUN`);
 
-      await page.evaluate(() => window.rebuild.frames(3));
+      await page.evaluate(() => window.rebuild.presented());
       const canvas = page.locator('#host canvas');
       const before = await page.evaluate(() => window.rebuild.readPositions());
       expectInitialized(before, testCase.from);
@@ -201,7 +201,7 @@ test.describe('count rebuild with the real adapter (#103)', () => {
       }, testCase);
 
       await page.evaluate((to) => window.rebuild.apply({ count: to }), testCase.to);
-      await page.evaluate(() => window.rebuild.frames(3));
+      await page.evaluate(() => window.rebuild.presented());
       const rebuilt = await page.evaluate(() => window.rebuild.readPositions());
       const pausedStatus = await page.evaluate(() => window.rebuild.status());
       expect(pausedStatus).toMatchObject({ actual: testCase.backend, running: false });
@@ -211,8 +211,9 @@ test.describe('count rebuild with the real adapter (#103)', () => {
       expect(extentAfter.width).toBeGreaterThan(extentBefore.width * 0.5);
       expect(extentAfter.height).toBeGreaterThan(extentBefore.height * 0.5);
 
-      // Paused frames must not step the replacement state.
-      await page.evaluate(() => window.rebuild.frames(3));
+      // Wait through callbacks so the paused buffer is checked across time
+      // even when a stable canvas has no new draw submissions.
+      await page.evaluate(() => window.rebuild.animationFrames(3));
       const stillPaused = await page.evaluate(() => window.rebuild.readPositions());
       expect(stillPaused.absSum).toBe(rebuilt.absSum);
 
