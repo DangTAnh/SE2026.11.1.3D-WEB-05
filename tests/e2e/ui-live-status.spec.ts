@@ -116,7 +116,11 @@ test('paused and invalid samples never keep old GPU timing visible', async ({ pa
   await expect(page.locator('#gpu-timing')).toHaveText('Không khả dụng');
 });
 test('status history respects gaps, lifecycle resets and invalid GPU values', async ({ page }) => {
-  await page.clock.install();
+  // Freeze time before the page installs its polling interval so a live poll
+  // cannot repopulate the history between a reset click and the assertion.
+  const start = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
   await page.goto(fixturePage);
   const fps = page.locator('#fps-history');
   const gpu = page.locator('#gpu-history');
