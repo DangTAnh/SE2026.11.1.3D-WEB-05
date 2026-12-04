@@ -1,3 +1,4 @@
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 
 const fixture = '/tests/e2e/fixtures/backend-session.html';
@@ -5,6 +6,7 @@ const fixture = '/tests/e2e/fixtures/backend-session.html';
 test('backend apply preserves config and pause, creates a new canvas and cleans up UI polling', async ({ page }) => {
   await page.clock.install();
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   await page.locator('#speed').fill('2.5');
   await page.locator('#mode-vortex').click();
@@ -41,6 +43,7 @@ test('backend apply preserves config and pause, creates a new canvas and cleans 
 for (const failure of ['reject', 'unavailable'] as const) {
 test(`failed init (${failure}) retains the running canvas and reports rollback`, async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   const canvas = await page.locator('#preview-canvas').elementHandle();
   await page.locator('#speed').fill('2.5');
@@ -65,6 +68,7 @@ test(`failed init (${failure}) retains the running canvas and reports rollback`,
 
 test('staging keeps the live canvas until readiness; overlapping requests publish only the latest result', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   const canvas = await page.locator('#preview-canvas').elementHandle();
   await page.evaluate(() => { window.sessionTest.deferNext = true; });
@@ -93,6 +97,7 @@ test('staging keeps the live canvas until readiness; overlapping requests publis
 
 test('valid WebGPU to WebGL2 fallback reports success rather than rollback', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   await page.evaluate(() => { window.sessionTest.fallbackNext = true; });
   await page.locator('#backend').selectOption('webgpu');
@@ -103,6 +108,7 @@ test('valid WebGPU to WebGL2 fallback reports success rather than rollback', asy
 
 test('backend apply follows a canvas replaced by runtime recovery', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   const original = await page.locator('#preview-canvas').elementHandle();
 
@@ -120,6 +126,7 @@ test('backend apply follows a canvas replaced by runtime recovery', async ({ pag
 
 test('canvas factory follows an id-less canvas replaced by runtime recovery', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   await page.locator('#preview-canvas').evaluate(canvas => canvas.removeAttribute('id'));
   await page.evaluate(() => window.sessionTest.simulateRuntimeCanvasReplacement());
@@ -137,6 +144,7 @@ test('canvas factory follows an id-less canvas replaced by runtime recovery', as
 
 test('backend apply adopts a canvas replaced inside staging during initialization', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   await page.evaluate(() => { window.sessionTest.replaceDuringInitNext = true; });
   await page.locator('#backend').selectOption('webgpu');
@@ -156,6 +164,7 @@ test('backend apply adopts a canvas replaced inside staging during initializatio
 test('initial WebGPU fallback commits the replacement canvas from its staged candidate', async ({ page }) => {
   await page.addInitScript(() => { window.sessionInitialFallback = true; });
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2 fallback');
   expect(await page.evaluate(() => ({
     factoryUsesRenderer: window.sessionTest.factoryCanvasIsLatestRendererCanvas(),
@@ -168,6 +177,7 @@ test('initial WebGPU fallback commits the replacement canvas from its staged can
 
 test('runtime replacement is disposed with its owner without removing a newer candidate surface', async ({ page }) => {
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
   await page.evaluate(() => window.sessionTest.simulateRuntimeCanvasReplacement());
   expect(await page.evaluate(() => window.sessionTest.factoryCanvasIsCurrent())).toBe(true);
@@ -190,6 +200,7 @@ test('runtime replacement is disposed with its owner without removing a newer ca
 test('initial unavailable retry does not start without user intent', async ({ page }) => {
   await page.addInitScript(() => { window.sessionInitialUnavailable = true; });
   await page.goto(fixture);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#actual-backend')).toHaveText('Không khả dụng');
   await page.evaluate(() => { window.sessionTest.unavailableNext = true; });
   await page.locator('#apply-backend').click();
@@ -202,8 +213,9 @@ test('initial unavailable retry does not start without user intent', async ({ pa
   expect(await page.evaluate(() => window.sessionTest.ports[2]!.getStatus().running)).toBe(true);
 });
 
-test('production applies WebGL2, WebGPU and Auto without reload and resumes after re-init', async ({ page }) => {
+test('production applies WebGL2, WebGPU and Auto without reload and resumes after re-init', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   const webgl2Available = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
   if (!webgl2Available) {
@@ -212,9 +224,10 @@ test('production applies WebGL2, WebGPU and Auto without reload and resumes afte
   }
   test.skip(!webgl2Available, 'WebGL2 is unavailable in this browser; production unsupported UI was verified.');
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2', { timeout: 20000 });
+  await page.locator('#toggle-preview').click();
+  await openStudioTab(page, 'sim');
   await page.locator('#particle-count').fill('1000');
   await page.locator('#speed').fill('2.5');
-  await page.locator('#toggle-preview').click();
   const documentId = await page.evaluate(() => performance.timeOrigin);
   for (const preference of ['webgpu', 'auto', 'webgl2']) {
     const canvas = await page.locator('#preview-canvas').elementHandle();
