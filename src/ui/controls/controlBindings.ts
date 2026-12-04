@@ -7,6 +7,7 @@ import {
 } from '../../presets/preset.ts';
 import { byId } from '../dom.ts';
 import type { ToastTone } from '../notifications.ts';
+import { presetParameters, strengthRanges } from './presetParameters.ts';
 
 const formatNumber = (value: number): string =>
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(value);
@@ -38,8 +39,22 @@ export function renderLabControls(config: LabConfig): void {
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
-  byId<HTMLInputElement>('strength').value = String(strength);
+  const strengthInput = byId<HTMLInputElement>('strength');
+  const { minimum, maximum, multipleOf } = strengthRanges[config.mode];
+  strengthInput.min = String(minimum);
+  strengthInput.max = String(maximum);
+  strengthInput.step = String(multipleOf);
+  strengthInput.value = String(strength);
+  byId<HTMLElement>('strength-min').textContent = formatNumber(minimum);
+  byId<HTMLElement>('strength-max').textContent = formatNumber(maximum);
   byId<HTMLSelectElement>('backend').value = config.backendPreference;
+  for (const field of presetParameters) {
+    const input = byId<HTMLInputElement>(field.id);
+    input.value = String(field.read(config));
+    input.removeAttribute('aria-invalid');
+    byId<HTMLElement>(`${field.id}-error`).textContent = '';
+    if ('mode' in field) byId<HTMLElement>(`${field.id}-field`).hidden = field.mode !== config.mode;
+  }
 
   byId<HTMLOutputElement>('particle-count-value').textContent = formatNumber(config.simulation.particleCount);
   byId<HTMLOutputElement>('speed-value').textContent = `${formatNumber(config.simulation.speed)}×`;
@@ -143,6 +158,49 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     key.preventDefault();
     commitExactCount();
   });
+
+  for (const field of presetParameters) {
+    const input = byId<HTMLInputElement>(field.id);
+    const error = byId<HTMLElement>(`${field.id}-error`);
+    const clearFeedback = (): void => {
+      input.removeAttribute('aria-invalid');
+      error.textContent = '';
+    };
+    const commit = (): void => {
+      const current = callbacks.getConfig();
+      if ('mode' in field && field.mode !== current.mode) return;
+      const value = input.valueAsNumber;
+      if (!input.validity.valid || !Number.isFinite(value)) {
+        input.setAttribute('aria-invalid', 'true');
+        const { minimum, maximum, multipleOf } = field.range;
+        error.textContent = `Nhập từ ${formatNumber(minimum)} đến ${formatNumber(maximum)}, bước ${formatNumber(multipleOf)}.`;
+        return;
+      }
+      input.value = String(value);
+      if (value === field.read(current)) return;
+      clearFeedback();
+      invalidateImport();
+      const next = cloneConfig(current);
+      field.write(next, value);
+      try {
+        callbacks.updateConfig(next);
+      } catch {
+        input.value = String(field.read(callbacks.getConfig()));
+        error.textContent = 'Không thể áp dụng. Giá trị trước đó vẫn được giữ.';
+      }
+    };
+    listen(input, 'input', () => {
+      invalidateImport();
+      clearFeedback();
+    });
+    listen(input, 'change', commit);
+    listen(input, 'keydown', (event) => {
+      const key = event as KeyboardEvent;
+      if (key.key !== 'Enter' || key.isComposing || key.repeat) return;
+      key.preventDefault();
+      commit();
+    });
+  }
 
   listen(byId<HTMLInputElement>('particle-count'), 'input', (event) => {
     invalidateImport();

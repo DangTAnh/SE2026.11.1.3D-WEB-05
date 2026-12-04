@@ -1,3 +1,5 @@
+import { parameterInputs } from './controls/presetParameters.ts';
+
 export function createLabMarkup(): string {
   return `
     <div class="lab-shell" id="lab-shell" data-runtime-phase="unsupported">
@@ -68,6 +70,7 @@ export function createLabMarkup(): string {
                 <input id="particle-count" data-runtime-control type="range" min="1000" max="500000" step="1" value="65536"><div class="scale"><span>1K</span><span>500K</span></div>
                 <p id="particle-count-hint">Nhập số nguyên từ 1.000 đến 500.000, rồi nhấn Enter hoặc rời ô để áp dụng.</p>
                 <p id="particle-count-error" role="alert"></p>
+                ${parameterInputs('common')}
                 <label for="speed" class="field-label"><span>Velocity / Speed</span><output id="speed-value" for="speed">1,2×</output></label>
                 <input id="speed" data-runtime-control type="range" min="0.1" max="3" step="0.001" value="1.2"><div class="scale"><span>0.1×</span><span>3.0×</span></div>
                 <label for="particle-size" class="field-label"><span>Particle size</span><output id="particle-size-value" for="particle-size">2,5</output></label>
@@ -77,7 +80,8 @@ export function createLabMarkup(): string {
               <section class="control-section">
                 <div class="section-title"><span>03</span><h3>Force controls</h3></div>
                 <label for="strength" class="field-label"><span id="strength-label">Attractor strength</span><output id="strength-value" for="strength">1,5</output></label>
-                <input id="strength" data-runtime-control type="range" min="0.2" max="4" step="0.001" value="1.5"><div class="scale"><span>0.2</span><span>4.0</span></div>
+                <input id="strength" data-runtime-control type="range"><div class="scale"><span id="strength-min"></span><span id="strength-max"></span></div>
+                ${parameterInputs('mode')}
               </section>
               <section class="control-section">
                 <div class="section-title"><span>04</span><h3>Rendering preference</h3></div>
