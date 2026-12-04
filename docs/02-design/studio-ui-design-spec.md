@@ -22,6 +22,13 @@ translucency selectively with a contrast floor. Pointer events outside the
 surfaces reach the canvas. Mobile uses dynamic viewport height and safe-area
 insets. The drawer scrolls internally while the dock remains available.
 
+The HUD grid reserves an intrinsic top row for the header, a middle region
+for readouts and Inspector, and a bottom row for playback. Portrait layouts
+place the Inspector under the complete feedback stack. Compact landscape
+puts feedback on the left and the Inspector on the right. The canvas host
+keeps its own bounds during HUD changes. Inspector scroll padding includes
+the full keyboard focus outline.
+
 ## Hierarchy and visual system
 
 - Header contains product heading, renderer phase, actual backend and HUD actions.

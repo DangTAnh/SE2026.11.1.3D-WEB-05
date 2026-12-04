@@ -39,3 +39,13 @@ The rubric covers the implemented shell and controls. FX, direction presets and
 PNG are still blocked, and physical GPU and independent acceptance are separate
 gates. Inspect focus and camera routing in the current browser and on a phone
 before acceptance.
+
+## Responsive and focus remediation
+
+The images above record the earlier visual review. The current layout uses
+the measured header height to place telemetry and feedback, reserves the
+playback row, and gives the Inspector the remaining space. The 320 × 568
+fallback state reproduced the original collision on both Playwright projects.
+The three mobile range failures were also reproduced using native Tab.
+The Inspector now uses scroll padding equal to the focus outline's extent
+plus one pixel for fractional geometry.

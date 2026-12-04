@@ -309,3 +309,25 @@ test('compact Studio keeps controls and telemetry clear of feedback at narrow si
     await expect(page.locator('#import-preset')).toBeInViewport();
   }
 });
+
+test('compact Studio reserves space for a wrapped fallback header and feedback', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(fixturePage);
+  await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', requested: 'webgpu' }));
+  await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', 'fallback');
+  await openStudioTab(page, 'presets');
+  await page.getByRole('button', { name: /Minimal Blueprint/ }).click();
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#runtime-notice')).toBeVisible();
+
+  const zones = await page.evaluate(() =>
+    ['.studio-header', '.studio-telemetry', '#runtime-notice', '#toast', '.settings', '.studio-dock']
+      .map(selector => {
+        const { top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+        return { selector, top, bottom };
+      }));
+  for (const [index, zone] of zones.slice(1).entries()) {
+    const previous = zones[index]!;
+    expect(zone.top, `${zone.selector} follows ${previous.selector}`).toBeGreaterThanOrEqual(previous.bottom);
+  }
+});
