@@ -10,7 +10,7 @@ const harness = vi.hoisted(() => ({
   buffers: [] as ParticleBuffers[],
   scene: null as Scene | null,
   camera: null as PerspectiveCamera | null,
-  controls: [] as Array<{ enabled: boolean; autoRotate: boolean; target: import('three').Vector3; update: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+  controls: [] as Array<EventTarget & { enabled: boolean; autoRotate: boolean; target: import('three').Vector3; update: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
   error: null as Error | null,
   deferNextCompute: false,
   deferTimestamps: false,
@@ -35,19 +35,23 @@ const harness = vi.hoisted(() => ({
     resolveCompute: (() => void) | null;
     resolveTimestamp: ((durationMs: number) => void) | null;
     timestampResolveCalls: number;
+    renders: number;
     triggerDeviceLost: () => void;
   }>,
 }));
 
 vi.mock('three/addons/controls/OrbitControls.js', async () => {
   const { Vector3 } = await import('three/webgpu');
-  class OrbitControls {
+  class OrbitControls extends EventTarget {
     enabled = true;
     autoRotate = false;
     target = new Vector3();
     update = vi.fn();
     dispose = vi.fn();
-    constructor() { harness.controls.push(this); }
+    constructor() {
+      super();
+      harness.controls.push(this);
+    }
   }
   return { OrbitControls };
 });
@@ -89,6 +93,7 @@ vi.mock('three/webgpu', async () => {
         resolveCompute: null,
         resolveTimestamp: null,
         timestampResolveCalls: 0,
+        renders: 0,
         triggerDeviceLost: () => this.onDeviceLost({ api: 'WebGPU', message: 'Device removed', reason: 'unknown', originalEvent: null }),
       };
       harness.instances.push(this.record);
@@ -179,6 +184,7 @@ vi.mock('three/webgpu', async () => {
     }
     render(scene: Scene, camera: PerspectiveCamera): void {
       harness.scene = scene; harness.camera = camera; this.info.frame += 1;
+      this.record.renders += 1;
     }
     dispose(): void { this.record.disposed = true; }
   }
@@ -879,6 +885,51 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     expect(resumed.kind).toBe('compute');
     expect(oldNodes).not.toContain(resumed.node);
     expect(resumed.node).not.toBe(newBuffers.initKernel);
+    adapter.dispose();
+  });
+
+  it('renders quiet paused frames on demand while continuing to update orbit controls', async () => {
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    const target = { width: 640, height: 480, pixelRatio: 1 };
+    await adapter.init(target);
+    const renderer = harness.instances[0]!;
+    const controls = harness.controls[0]!;
+    const frame = renderer.animationLoopCallback!;
+    frame(1000);
+    const firstRender = renderer.renders;
+    const computes = harness.computeLog.length;
+    frame(1016);
+    expect(renderer.renders).toBe(firstRender);
+    expect(harness.computeLog).toHaveLength(computes);
+
+    controls.dispatchEvent(new Event('change'));
+    frame(1032);
+    controls.update.mockImplementationOnce(() => controls.dispatchEvent(new Event('change')));
+    frame(1048);
+    frame(1064);
+    expect(renderer.renders).toBe(firstRender + 2);
+
+    const resized = { ...target, width: 800 };
+    adapter.resize(resized);
+    frame(1080);
+    const next = cloneConfig(config);
+    next.rendering.opacity = 0.5;
+    adapter.applyConfig(next);
+    frame(1096);
+    adapter.reset();
+    frame(1112);
+    next.simulation.particleCount = 2000;
+    adapter.applyConfig(next);
+    frame(1128);
+    expect(renderer.renders).toBe(firstRender + 6);
+    expect(harness.computeLog.filter(e => e.kind === 'compute')).toHaveLength(computes + 2);
+
+    adapter.start();
+    frame(1144);
+    frame(1160);
+    expect(renderer.renders).toBe(firstRender + 8);
     adapter.dispose();
   });
 

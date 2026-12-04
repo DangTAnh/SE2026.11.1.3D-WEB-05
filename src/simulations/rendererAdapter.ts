@@ -81,6 +81,8 @@ export class ThreeRendererAdapter implements RendererPort {
   #initializingRenderer: WebGPURenderer | null = null;
   #readyRenderer: WebGPURenderer | null = null;
   #running = false;
+  #needsRender = true;
+  #invalidateRender = (): void => { this.#needsRender = true; };
   #runningIntent = false;
   #disposed = false;
   #fps = 0;
@@ -486,6 +488,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#config = cloneConfig(config);
     this.#updateUniforms();
     this.#updateAppearance(config, distanceChanged);
+    this.#invalidateRender();
 
     if (renderer && countChanged && this.#buffers) {
       this.#watchCompute(() => renderer.compute(this.#buffers!.initKernel), renderer);
@@ -511,6 +514,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#runningIntent = false;
     this.#running = false;
     this.#clearGpuTiming();
+    this.#invalidateRender();
   }
 
   resize(target: RendererTarget): void {
@@ -522,6 +526,7 @@ export class ThreeRendererAdapter implements RendererPort {
     if (!this.#renderer || this.#disposed) return;
     this.#clearGpuTiming();
     if (this.#buffers) this.#watchCompute(() => this.#renderer!.compute(this.#buffers!.initKernel), this.#renderer);
+    this.#invalidateRender();
   }
 
   getStatus(): RendererStatus {
@@ -568,6 +573,8 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#camera = camera;
     this.#controlsRoot = this.#canvas.getRootNode();
     this.#controls = new OrbitControls(camera, this.#canvas);
+    this.#controls.addEventListener('change', this.#invalidateRender);
+    this.#invalidateRender();
     this.#controls.minDistance = 5;
     this.#controls.maxDistance = 500;
     this.#updateAppearance(this.#config, true);
@@ -692,7 +699,10 @@ export class ThreeRendererAdapter implements RendererPort {
     const controlsDelta = this.#lastFrameAt === 0 ? 0 : Math.min(MAX_FRAME_DELTA, Math.max(0, (time - this.#lastFrameAt) / 1000));
     this.#controls?.update(controlsDelta);
     this.#lastFrameAt = time;
-    renderer.render(scene, camera);
+    if (this.#running || this.#needsRender) {
+      this.#needsRender = false;
+      renderer.render(scene, camera);
+    }
   };
 
   #updateAppearance(config: Readonly<LabConfig>, distanceChanged: boolean): void {
@@ -729,6 +739,7 @@ export class ThreeRendererAdapter implements RendererPort {
   }
 
   #resize(): void {
+    this.#invalidateRender();
     this.#renderer?.setPixelRatio(this.#target.pixelRatio);
     this.#renderer?.setSize(this.#target.width, this.#target.height, false);
     if (this.#camera) {
@@ -769,6 +780,7 @@ export class ThreeRendererAdapter implements RendererPort {
 
   #clearRendererState(): void {
     const controls = this.#controls;
+    controls?.removeEventListener('change', this.#invalidateRender);
     controls?.dispose();
     if (controls && this.#controlsRoot) {
       // Three r186.1 disconnect() recomputes canvas.getRootNode(). A session
