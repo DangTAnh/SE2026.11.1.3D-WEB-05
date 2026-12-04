@@ -9,6 +9,9 @@
   --ui-success: #75d8a8;
   --ui-warning: #f3cc80;
   --ui-danger: #f5a2af;
-  --ui-focus: 2px solid #80d8fc;
+  --ui-focus-width: 2px;
+  --ui-focus-offset: 2px;
+  --ui-focus: var(--ui-focus-width) solid #80d8fc;
+  --ui-focus-clearance: calc(var(--ui-focus-width) + var(--ui-focus-offset) + 1px);
   --ui-radius: 6px;
 }

@@ -27,7 +27,7 @@ button { cursor: pointer; }
 button:enabled:hover { background: #292f38; border-color: #586575; }
 button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity: .55; }
 button svg { display: block; width: 18px; height: 18px; }
-:focus-visible { outline: var(--ui-focus); outline-offset: 2px; }
+:focus-visible { outline: var(--ui-focus); outline-offset: var(--ui-focus-offset); }
 input { accent-color: var(--ui-accent); }
 
 .visually-hidden {

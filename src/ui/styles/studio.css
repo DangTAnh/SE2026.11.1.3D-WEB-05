@@ -16,7 +16,22 @@
 .studio-viewport,
 .studio-hud { position: absolute; inset: 0; }
 .studio-viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-.studio-hud { pointer-events: none; }
+.studio-hud {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  pointer-events: none;
+}
+.studio-workspace {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 310px) minmax(0, 1fr) minmax(0, 318px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+.studio-workspace > *, .studio-readouts > * { min-width: 0; }
 .renderer-unavailable {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -40,14 +55,12 @@
 .studio-readouts { display: contents; }
 
 .studio-header {
-  position: absolute;
-  inset: var(--top) var(--right) auto var(--left);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
 }
-.studio-brand { padding: 9px 13px; min-width: 0; border-left: 3px solid var(--ui-accent); }
+.studio-brand { padding: 9px 13px; min-width: 0; border-left: 3px solid var(--ui-accent); overflow-wrap: anywhere; }
 .studio-brand h1 { font-size: 17px; font-weight: 700; line-height: 1.25; }
 .studio-state {
   display: flex;
@@ -70,11 +83,10 @@
 .studio-actions button:has(.toolbar-label) { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 10px; }
 .toolbar-label { font-size: 12px; }
 .studio-dock {
-  position: absolute;
-  left: 50%;
-  bottom: var(--bottom);
-  translate: -50% 0;
-  max-width: calc(100% - var(--left) - var(--right));
+  grid-row: 3;
+  justify-self: center;
+  max-width: 100%;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .mode-switch { padding-right: 8px; border-right: 1px solid var(--ui-border); }
@@ -86,10 +98,11 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 }
 
 .studio-telemetry {
-  position: absolute;
-  inset: auto auto var(--bottom) var(--left);
+  grid-area: 1 / 1;
+  place-self: end start;
+  max-width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 10px;
   padding: 8px 10px;
 }
@@ -99,7 +112,7 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
   font-weight: 650;
   color: var(--ui-muted);
 }
-.metric { min-width: 112px; font-size: 11px; color: var(--ui-muted); }
+.metric { min-width: 0; font-size: 11px; color: var(--ui-muted); overflow-wrap: anywhere; }
 .metric + .metric { padding-left: 10px; border-left: 1px solid var(--ui-border); }
 .metric > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .metric strong { font-size: 14px; color: var(--ui-text); font-variant-numeric: tabular-nums; }
@@ -109,9 +122,9 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 .metric small { font-size: 11px; }
 
 .runtime-notice {
-  position: absolute;
-  inset: calc(var(--top) + 66px) auto auto var(--left);
-  width: min(310px, calc(100% - var(--left) - var(--right)));
+  grid-area: 1 / 1;
+  align-self: start;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 3px;
   padding: 8px 10px;
@@ -122,13 +135,13 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 .runtime-notice[data-tone='warning'] strong { color: var(--ui-warning); }
 .runtime-notice[data-tone='error'] strong { color: var(--ui-danger); }
 
-.studio-show-hud, .toast { position: absolute; z-index: 2; }
-.studio-show-hud { inset: auto var(--right) var(--bottom) auto; display: flex; gap: 8px; align-items: center; }
+.studio-show-hud { position: absolute; z-index: 2; inset: auto var(--right) var(--bottom) auto; display: flex; gap: 8px; align-items: center; }
 .toast {
-  inset: auto auto calc(var(--bottom) + 64px) 50%;
-  translate: -50% 0;
+  grid-area: 1 / 2;
+  place-self: end center;
   width: max-content;
-  max-width: calc(100% - var(--left) - var(--right));
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 9px 12px;
   pointer-events: none;
   background: var(--ui-surface);
@@ -144,46 +157,40 @@ button.active, button[aria-pressed='true'], .studio-actions button[aria-expanded
 kbd { padding: 2px 4px; border: 1px solid var(--ui-border); border-radius: 3px; }
 
 .lab-shell[data-theater] .studio-hud { visibility: hidden; }
-.lab-shell[data-theater] .studio-readouts { visibility: hidden; }
 .lab-shell[data-theater] .studio-actions { visibility: visible; }
 .lab-shell[data-theater] .studio-actions button:not(#studio-theater) { display: none; }
 .lab-shell[data-theater] #studio-hud[hidden] + #studio-show-hud { visibility: visible; }
 
-@media (max-width: 940px) {
-  .studio-telemetry { bottom: calc(var(--bottom) + 63px); }
-}
 @media (max-width: 760px) {
   .studio-actions button:has(.toolbar-label) { width: 44px; padding: 0; }
   .toolbar-label { display: none; }
 }
 
-@media (max-width: 640px), (max-height: 520px) {
+@media (max-width: 940px), (max-height: 520px) {
+  .studio-workspace { grid-template-columns: minmax(0, 1fr) min(45%, 318px); }
   .studio-readouts {
-    position: absolute;
-    inset: calc(var(--top) + 67px) auto auto var(--left);
-    display: grid;
-    justify-items: start;
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 5px;
-    max-width: calc(100% - var(--left) - var(--right));
   }
 
-  .studio-readouts > :not([hidden]) { position: static; translate: none; }
-  .studio-telemetry { grid-row: 1; width: max-content; max-width: 100%; padding: 5px 7px; gap: 3px 7px; }
-  .metric { min-width: 82px; }
+  .studio-telemetry { order: -1; align-self: flex-start; width: max-content; padding: 5px 7px; gap: 3px 7px; }
   .metric + .metric { padding-left: 7px; }
   .metric svg { height: 13px; }
   .metric strong { font-size: 12px; }
   .metric small, .telemetry-caption { font-size: 10px; }
-  .runtime-notice { width: min(280px, 100%); }
-  .toast { padding: 7px 9px; max-width: 100%; font-size: 12px; }
-}
-
-@media (max-height: 520px) and (min-width: 641px) {
-  .studio-readouts { max-width: min(42vw, 310px); }
+  .runtime-notice { align-self: flex-start; width: min(280px, 100%); }
+  .toast { align-self: flex-start; padding: 7px 9px; font-size: 12px; }
 }
 
 @media (max-width: 640px) {
   .lab-shell { --edge: 8px; }
+  .studio-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
   .studio-header { gap: 4px; }
   .studio-actions { gap: 2px; padding: 2px; }
   .studio-brand { padding: 6px; }

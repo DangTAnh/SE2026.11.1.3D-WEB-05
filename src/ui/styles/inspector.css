@@ -1,8 +1,7 @@
 .settings {
-  position: absolute;
-  inset: calc(var(--top) + 66px) var(--right) auto auto;
-  width: min(318px, calc(100% - var(--left) - var(--right)));
-  max-height: calc(100% - var(--top) - var(--bottom) - 132px);
+  grid-area: 1 / -2;
+  align-self: start;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -20,7 +19,13 @@
 .studio-tabs { display: flex; gap: 4px; padding: 4px 7px; border-bottom: 1px solid var(--ui-border); }
 .studio-tabs button { flex: 1 1 auto; white-space: nowrap; padding: 0 5px; font-size: 12px; }
 .studio-tabs button[aria-selected='true'] { color: #b5e9ff; background: #183444; border-color: #4a829d; }
-.panel-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.panel-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Leave room around the control when native Tab navigation scrolls it into view. */
+  scroll-padding-block: var(--ui-focus-clearance);
+}
 .control-section { display: grid; gap: 7px; padding: 10px 13px; }
 .control-section + .control-section { border-top: 1px solid var(--ui-border); }
 .control-section h3 { font-size: 13px; font-weight: 700; color: var(--ui-text); }
@@ -56,18 +61,11 @@ input[type='color'] {
 .gallery-item strong { font-weight: 700; }
 .gallery-meta { color: #b5e9ff; font-size: 11px; font-variant-numeric: tabular-nums; }
 .gallery-item small { color: var(--ui-muted); }
-@media (max-height: 520px) and (min-width: 641px) {
-  .settings {
-    inset: calc(var(--top) + 57px) var(--right) calc(var(--bottom) + 57px) auto;
-    width: min(45vw, 318px);
-    max-height: none;
-  }
-}
 @media (max-width: 640px) {
   .settings {
-    inset: auto var(--right) calc(var(--bottom) + 57px) var(--left);
-    width: auto;
-    max-height: min(40dvh, calc(100% - 225px));
+    grid-area: 2 / 1;
+    align-self: end;
+    max-height: min(40dvh, 100%);
   }
   .settings-head h2 { font-size: 15px; }
 }
