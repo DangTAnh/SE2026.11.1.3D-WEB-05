@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { createInitializingRuntimeState, createRendererRuntimeState, formatFps, formatGpuTiming } from '../../src/ui/state/runtimeState.ts';
-import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererStatus } from '../../src/core/renderer/RendererPort.ts';
+import { MAX_FPS_MEASUREMENT_AGE_MS, MAX_GPU_MEASUREMENT_AGE_MS, type RendererStatus } from '../../src/core/renderer/RendererPort.ts';
 
 const ready: RendererStatus = {
-  actual: 'webgpu', requested: 'auto', running: true, fps: 59.6,
+  actual: 'webgpu', requested: 'auto', running: true, fps: 59.6, fpsAgeMs: 0,
   gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 4.126,
 };
 
@@ -39,6 +39,11 @@ test('ready measurements are formatted from current status', () => {
   expect(formatGpuTiming(state)).toBe('4.13 ms');
 });
 
+test('sub-one FPS stays distinct from zero', () => {
+  expect(formatFps(createRendererRuntimeState({ ...ready, fps: 0.2 }))).toBe('<1 FPS');
+  expect(formatFps(createRendererRuntimeState({ ...ready, fps: 0 }))).toBe('—');
+});
+
 test('unavailable timing overrides a numeric value from an inconsistent producer', () => {
   const state = createRendererRuntimeState({ ...ready, gpuTimingAvailable: false });
   expect(state.gpuTimeMs).toBeNull();
@@ -55,6 +60,22 @@ test('stale GPU timing is hidden even when the producer still marks it available
 test('GPU timing without a measurement age is not displayed', () => {
   const state = createRendererRuntimeState({ ...ready, measurementAgeMs: null });
   expect(state.gpuTimingAvailable).toBe(false);
+  expect(state.gpuTimeMs).toBeNull();
+});
+
+test.each([undefined, null, NaN, Infinity, -1, MAX_FPS_MEASUREMENT_AGE_MS + 1])(
+  'hides FPS with age %s while retaining independently fresh GPU timing',
+  (fpsAgeMs) => {
+    const state = createRendererRuntimeState({ ...ready, fpsAgeMs });
+    expect(state.fps).toBeNull();
+    expect(state.gpuTimeMs).toBe(ready.gpuTimeMs);
+  },
+);
+
+test('accepts FPS at the exact freshness threshold when GPU timing is stale', () => {
+  const state = createRendererRuntimeState({ ...ready,
+    fpsAgeMs: MAX_FPS_MEASUREMENT_AGE_MS, measurementAgeMs: MAX_GPU_MEASUREMENT_AGE_MS + 1 });
+  expect(state.fps).toBe(ready.fps);
   expect(state.gpuTimeMs).toBeNull();
 });
 

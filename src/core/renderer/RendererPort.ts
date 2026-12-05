@@ -14,6 +14,8 @@ import type { LabConfig } from '../types/config.ts';
 
 /** GPU timing older than this is stale and must not be reported as available. */
 export const MAX_GPU_MEASUREMENT_AGE_MS = 2_000;
+/** FPS expires after four nominal 500 ms reporting windows. */
+export const MAX_FPS_MEASUREMENT_AGE_MS = 2_000;
 
 export interface RendererTarget {
   width: number;
@@ -37,6 +39,8 @@ export interface RendererStatus {
   gpuTimingAvailable: boolean;
   measurementAgeMs: number | null;
   fps: number | null;
+  /** Monotonic age of the last FPS sample published after frame submission. */
+  fpsAgeMs?: number | null;
   gpuTimeMs: number | null;
 }
 
