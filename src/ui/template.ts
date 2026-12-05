@@ -1,3 +1,4 @@
+import { parameterInputs } from './controls/presetParameters.ts';
 import { rangeField, visualFields } from './controls/fields.ts';
 
 const icons = {
@@ -80,10 +81,17 @@ export function createLabMarkup(): string {
                 <section class="control-section">
                   <h3>Hệ hạt</h3>
                   <p class="field-hint visually-hidden" id="mode-description"></p>
-                  ${rangeField('particle-count', 'Số hạt', {minimum: 1000, maximum: 500000, multipleOf: 1})}
+                  <div class="particle-count-row">${rangeField('particle-count', 'Số hạt', {minimum: 1000, maximum: 500000, multipleOf: 1})}
+                  <input id="particle-count-exact" data-runtime-control type="number" inputmode="numeric" min="1000" max="500000" step="1" value="65536" required aria-label="Particle count chính xác" aria-describedby="particle-count-hint particle-count-error">
+                  </div>
+                <p id="particle-count-hint" class="field-hint">Nhập số nguyên từ 1.000 đến 500.000, rồi nhấn Enter hoặc rời ô để áp dụng.</p>
+                <p id="particle-count-error" role="alert"></p>
+                  ${parameterInputs('common')}
                   ${rangeField('speed', 'Tốc độ', {minimum: 0.1, maximum: 3, multipleOf: 0.001})}
                   ${rangeField('particle-size', 'Kích thước hạt', {minimum: 1, maximum: 8, multipleOf: 0.001})}
                   ${rangeField('strength', '<span id="strength-label">Attractor strength</span>', {minimum: 0.2, maximum: 4, multipleOf: 0.001})}
+                  <div class="strength-scale" aria-hidden="true"><span id="strength-min"></span><span id="strength-max"></span></div>
+                  ${parameterInputs('mode')}
                   <label for="particle-color" class="field-label color-label"><span>Màu hạt</span><span class="color-row"><input id="particle-color" data-runtime-control type="color" value="#6ce6ff"><output id="particle-color-value" for="particle-color"></output></span></label>
                 </section>
                 <section class="control-section">

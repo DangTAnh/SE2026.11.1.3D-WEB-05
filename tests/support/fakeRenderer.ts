@@ -27,6 +27,7 @@ export interface FakeRendererOptions {
   /** Defaults to `actual !== 'unavailable'`. */
   readonly gpuTimingAvailable?: boolean;
   readonly measurementAgeMs?: number | null;
+  readonly fpsAgeMs?: number | null;
   readonly fps?: number | null;
   readonly gpuTimeMs?: number | null;
 }
@@ -50,6 +51,7 @@ export class FakeRenderer implements RendererPort {
         ? gpuTimingAvailable ? 0 : null
         : options.measurementAgeMs,
       fps: options.fps ?? null,
+      fpsAgeMs: options.fpsAgeMs ?? null,
       gpuTimeMs: options.gpuTimeMs ?? null,
     };
   }

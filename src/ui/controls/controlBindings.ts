@@ -8,6 +8,7 @@ import {
 import { SHOWCASE_PRESETS } from '../../presets/gallery.ts';
 import { byId } from '../dom.ts';
 import type { ToastTone } from '../notifications.ts';
+import { presetParameters, strengthRanges } from './presetParameters.ts';
 
 const formatNumber = (value: number): string =>
   new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(value);
@@ -24,10 +25,18 @@ interface ControlCallbacks {
   notify: (message: string, tone?: ToastTone) => void;
 }
 
+function clearExactCountFeedback(input: HTMLInputElement): void {
+  input.removeAttribute('aria-invalid');
+  byId<HTMLElement>('particle-count-error').textContent = '';
+}
+
 export function renderLabControls(config: LabConfig): void {
   const strength = config.mode === 'attractor'
     ? config.modes.attractor.attractorStrength : config.modes.vortex.vortexStrength;
   byId<HTMLInputElement>('particle-count').value = String(config.simulation.particleCount);
+  const exactCount = byId<HTMLInputElement>('particle-count-exact');
+  exactCount.value = String(config.simulation.particleCount);
+  clearExactCountFeedback(exactCount);
   byId<HTMLInputElement>('speed').value = String(config.simulation.speed);
   byId<HTMLInputElement>('particle-size').value = String(config.simulation.particleSize);
   byId<HTMLInputElement>('particle-color').value = config.rendering.particleColor;
@@ -41,8 +50,22 @@ export function renderLabControls(config: LabConfig): void {
   byId<HTMLInputElement>('camera-distance').value = String(config.camera.distance);
   byId<HTMLOutputElement>('opacity-value').textContent = formatNumber(config.rendering.opacity);
   byId<HTMLOutputElement>('camera-distance-value').textContent = formatNumber(config.camera.distance);
-  byId<HTMLInputElement>('strength').value = String(strength);
+  const strengthInput = byId<HTMLInputElement>('strength');
+  const { minimum, maximum, multipleOf } = strengthRanges[config.mode];
+  strengthInput.min = String(minimum);
+  strengthInput.max = String(maximum);
+  strengthInput.step = String(multipleOf);
+  strengthInput.value = String(strength);
+  byId<HTMLElement>('strength-min').textContent = formatNumber(minimum);
+  byId<HTMLElement>('strength-max').textContent = formatNumber(maximum);
   byId<HTMLSelectElement>('backend').value = config.backendPreference;
+  for (const field of presetParameters) {
+    const input = byId<HTMLInputElement>(field.id);
+    input.value = String(field.read(config));
+    input.removeAttribute('aria-invalid');
+    byId<HTMLElement>(`${field.id}-error`).textContent = '';
+    if ('mode' in field) byId<HTMLElement>(`${field.id}-field`).hidden = field.mode !== config.mode;
+  }
 
   byId<HTMLOutputElement>('particle-count-value').textContent = formatNumber(config.simulation.particleCount);
   byId<HTMLOutputElement>('speed-value').textContent = `${formatNumber(config.simulation.speed)}×`;
@@ -158,6 +181,89 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     callbacks.updateConfig(next);
   });
 
+  const exactCount = byId<HTMLInputElement>('particle-count-exact');
+  const commitCount = (value: number): void => {
+    const current = callbacks.getConfig();
+    if (value === current.simulation.particleCount) return;
+    const next = cloneConfig(current);
+    next.simulation.particleCount = value;
+    callbacks.updateConfig(next, true);
+  };
+  const commitExactCount = (): void => {
+    if (!exactCount.validity.valid || !Number.isInteger(exactCount.valueAsNumber)) {
+      exactCount.setAttribute('aria-invalid', 'true');
+      const error = byId<HTMLElement>('particle-count-error');
+      if (!error.textContent) error.textContent = 'Nhập số hạt nguyên từ 1.000 đến 500.000.';
+      return;
+    }
+    clearExactCountFeedback(exactCount);
+    const value = exactCount.valueAsNumber;
+    exactCount.value = String(value);
+    if (value === callbacks.getConfig().simulation.particleCount) return;
+    invalidateImport();
+    try {
+      commitCount(value);
+    } catch {
+      exactCount.value = String(callbacks.getConfig().simulation.particleCount);
+      byId<HTMLElement>('particle-count-error').textContent =
+        'Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.';
+    }
+  };
+  listen(exactCount, 'input', () => {
+    invalidateImport();
+    clearExactCountFeedback(exactCount);
+  });
+  listen(exactCount, 'change', commitExactCount);
+  listen(exactCount, 'keydown', (event) => {
+    const key = event as KeyboardEvent;
+    if (key.key !== 'Enter' || key.isComposing || key.repeat) return;
+    key.preventDefault();
+    commitExactCount();
+  });
+
+  for (const field of presetParameters) {
+    const input = byId<HTMLInputElement>(field.id);
+    const error = byId<HTMLElement>(`${field.id}-error`);
+    const clearFeedback = (): void => {
+      input.removeAttribute('aria-invalid');
+      error.textContent = '';
+    };
+    const commit = (): void => {
+      const current = callbacks.getConfig();
+      if ('mode' in field && field.mode !== current.mode) return;
+      const value = input.valueAsNumber;
+      if (!input.validity.valid || !Number.isFinite(value)) {
+        input.setAttribute('aria-invalid', 'true');
+        const { minimum, maximum, multipleOf } = field.range;
+        error.textContent = `Nhập từ ${formatNumber(minimum)} đến ${formatNumber(maximum)}, bước ${formatNumber(multipleOf)}.`;
+        return;
+      }
+      input.value = String(value);
+      if (value === field.read(current)) return;
+      clearFeedback();
+      invalidateImport();
+      const next = cloneConfig(current);
+      field.write(next, value);
+      try {
+        callbacks.updateConfig(next);
+      } catch {
+        input.value = String(field.read(callbacks.getConfig()));
+        error.textContent = 'Không thể áp dụng. Giá trị trước đó vẫn được giữ.';
+      }
+    };
+    listen(input, 'input', () => {
+      invalidateImport();
+      clearFeedback();
+    });
+    listen(input, 'change', commit);
+    listen(input, 'keydown', (event) => {
+      const key = event as KeyboardEvent;
+      if (key.key !== 'Enter' || key.isComposing || key.repeat) return;
+      key.preventDefault();
+      commit();
+    });
+  }
+
   listen(byId<HTMLInputElement>('particle-count'), 'input', (event) => {
     invalidateImport();
     const value = Number((event.target as HTMLInputElement).value);
@@ -165,10 +271,7 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
   });
   listen(byId<HTMLInputElement>('particle-count'), 'change', (event) => {
     invalidateImport();
-    const value = Number((event.target as HTMLInputElement).value);
-    const next = cloneConfig(callbacks.getConfig());
-    next.simulation.particleCount = value;
-    callbacks.updateConfig(next, true);
+    commitCount((event.target as HTMLInputElement).valueAsNumber);
   });
   listen(byId<HTMLInputElement>('particle-color'), 'input', (event) => {
     invalidateImport();

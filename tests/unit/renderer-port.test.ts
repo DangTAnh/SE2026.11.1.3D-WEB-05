@@ -93,13 +93,13 @@ test('fake: pause and reset clear the previous GPU timing sample', () => {
   fake.pause();
   assert.deepEqual(fake.getStatus(), {
     requested: 'auto', actual: 'webgpu', running: false,
-    gpuTimingAvailable: false, measurementAgeMs: null, fps: null, gpuTimeMs: null,
+    gpuTimingAvailable: false, measurementAgeMs: null, fps: null, fpsAgeMs: null, gpuTimeMs: null,
   });
 
   fake.setStatus({ running: true, gpuTimingAvailable: true, measurementAgeMs: 5, gpuTimeMs: 3 });
   fake.reset();
   assert.deepEqual(fake.getStatus(), {
     requested: 'auto', actual: 'webgpu', running: true,
-    gpuTimingAvailable: false, measurementAgeMs: null, fps: null, gpuTimeMs: null,
+    gpuTimingAvailable: false, measurementAgeMs: null, fps: null, fpsAgeMs: null, gpuTimeMs: null,
   });
 });

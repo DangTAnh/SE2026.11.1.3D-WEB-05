@@ -1,6 +1,7 @@
-import { openStudioTab } from '../support/studioNavigation.ts';
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
-import { cloneConfig, DEFAULT_CONFIG } from '../../src/presets/preset.ts';
+import { readFile } from 'node:fs/promises';
+import { cloneConfig, DEFAULT_CONFIG, parsePresetDocument } from '../../src/presets/preset.ts';
 
 const fixturePage = '/tests/e2e/fixtures/renderer-port.html';
 
@@ -203,4 +204,206 @@ test('rejected apply preserves the previous UI config and does not reset', async
   await expect(page.locator('#toast')).toContainText('Không thể cập nhật renderer');
   await expect(page.locator('#toast')).not.toContainText('sensitive');
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus'))).toEqual([]);
+});
+
+test('exact count validates persistent feedback and commits only numeric v2 boundaries', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const count = page.locator('#particle-count-exact');
+  const feedback = page.locator('#particle-count-error');
+  const appliedCounts = () => page.evaluate(() => window.uiTest.port.calls
+    .filter(call => call.type === 'applyConfig').map(call => call.config?.simulation.particleCount));
+  await expect(count).toHaveValue('65536');
+
+  for (const bad of ['999', '500001', '65536.5', '']) {
+    await count.fill(bad);
+    await count.press('Enter');
+    await count.press('Tab');
+    await expect(count).toHaveAttribute('aria-invalid', 'true');
+    await expect(feedback).toHaveText('Nhập số hạt nguyên từ 1.000 đến 500.000.');
+    expect(await appliedCounts()).toEqual([65536]);
+  }
+  await page.clock.install();
+  await page.clock.fastForward(10_000);
+  await expect(feedback).toBeVisible();
+  await page.locator('#speed').fill('2');
+  await expect(count).toHaveValue('65536');
+  await expect(feedback).toBeEmpty();
+  await expect(count).not.toHaveAttribute('aria-invalid');
+
+  for (const [raw, value] of [['1000', 1000], ['5e5', 500000], ['65536', 65536]] as const) {
+    await count.fill(raw);
+    const prior = await appliedCounts();
+    await count.press('Enter');
+    await expect(count).toBeFocused();
+    await count.press('Tab');
+    expect(await appliedCounts()).toEqual([...prior, value]);
+    await expect(page.locator('#particle-count')).toHaveValue(String(value));
+    await expect(count).toHaveValue(String(value));
+    await expect(feedback).toBeEmpty();
+  }
+});
+
+test('exact count follows import and defaults and restores the applied value on rejection', async ({ page }) => {
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const count = page.locator('#particle-count-exact');
+  const feedback = page.locator('#particle-count-error');
+  await count.fill('999');
+  await count.press('Enter');
+  const config = cloneConfig(DEFAULT_CONFIG);
+  config.simulation.particleCount = 2000;
+  await page.locator('#preset-file').setInputFiles({
+    name: 'count.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 2, app: '3D-WEB-05', config })),
+  });
+  await expect(count).toHaveValue('2000');
+  await expect(feedback).toBeEmpty();
+  await openStudioTab(page, 'presets');
+  await page.locator('#restore-defaults').click();
+  await expect(count).toHaveValue('65536');
+  await page.evaluate(() => {
+    window.uiTest.port.applyConfig = () => { throw new Error('private renderer detail'); };
+  });
+  await openStudioTab(page, 'sim');
+  await count.fill('1000');
+  await count.press('Enter');
+  await expect(count).toHaveValue('65536');
+  await expect(page.locator('#particle-count')).toHaveValue('65536');
+  await expect(feedback).toHaveText('Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.');
+  await count.press('Tab');
+  await expect(feedback).toBeVisible();
+});
+
+test('preset v2 parameters preserve each mode and round-trip with metadata', async ({ page }) => {
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const base = cloneConfig(DEFAULT_CONFIG);
+  await page.locator('#preset-file').setInputFiles({
+    name: 'showcase.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 2, app: '3D-WEB-05', name: 'Showcase', config: base })),
+  });
+  await expect(page.locator('#toast')).toContainText('Đã nhập preset hợp lệ');
+  const commit = async (id: string, draft: string): Promise<void> => {
+    const input = page.locator(`#${id}`);
+    await input.fill(draft);
+    await input.press('Enter');
+    await input.press('Tab');
+    await expect(input).toHaveValue(draft);
+  };
+  await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  await commit('spawn-radius', '100');
+  await commit('lifetime', '0.501');
+  await commit('attractor-radius', '50');
+  await commit('attractor-damping', '0.8');
+  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
+    .toEqual(['applyConfig', 'applyConfig', 'applyConfig', 'applyConfig']);
+
+  await page.locator('#strength').fill('0.201');
+  await page.locator('#mode-vortex').click();
+  await expect(page.locator('#attractor-radius')).toBeHidden();
+  await expect(page.locator('#vortex-damping')).toBeVisible();
+  await page.locator('#strength').fill('4');
+  await commit('vortex-damping', '1');
+  await page.locator('#mode-attractor').click();
+  await expect(page.locator('#strength')).toHaveValue('0.201');
+  await expect(page.locator('#attractor-damping')).toHaveValue('0.8');
+  await page.locator('#mode-vortex').click();
+  await expect(page.locator('#strength')).toHaveValue('4');
+  await expect(page.locator('#vortex-damping')).toHaveValue('1');
+
+  const downloaded = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
+  await page.locator('#export-preset').click();
+  const path = await (await downloaded).path();
+  const preset = parsePresetDocument(await readFile(path, 'utf8'));
+  expect(preset).toMatchObject({
+    name: 'Showcase',
+    config: {
+      mode: 'vortex', simulation: { ...base.simulation, spawnRadius: 100, lifetime: 0.501 },
+      modes: {
+        attractor: { attractorStrength: 0.201, attractorRadius: 50, attractorDamping: 0.8 },
+        vortex: { vortexStrength: 4, vortexDamping: 1 },
+      },
+    },
+  });
+  await openStudioTab(page, 'presets');
+  await page.locator('#restore-defaults').click();
+  await expect(page.locator('#spawn-radius')).toHaveValue('10');
+  await expect(page.locator('#lifetime')).toHaveValue('6');
+  await expect(page.locator('#attractor-radius')).toHaveValue('6');
+  await expect(page.locator('#attractor-damping')).toHaveValue('0.98');
+  await page.locator('#preset-file').setInputFiles(path);
+  await openStudioTab(page, 'sim');
+  await expect(page.locator('#vortex-damping')).toBeVisible();
+  await expect(page.locator('#vortex-damping')).toHaveValue('1');
+  await expect(page.locator('#lifetime')).toHaveValue('0.501');
+});
+
+test('preset v2 parameters keep invalid drafts and restore the committed value on renderer rejection', async ({ page }) => {
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const input = page.getByRole('spinbutton', { name: 'Lifetime (giây mô phỏng)' });
+  const feedback = page.locator('#lifetime-error');
+  await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  for (const invalid of ['', '0.499', '20.001', '1.0005']) {
+    await input.fill(invalid);
+    await input.press('Enter');
+    await input.press('Tab');
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(feedback).toBeVisible();
+  }
+  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type === 'applyConfig'))).toEqual([]);
+  await page.evaluate(() => {
+    window.uiTest.port.applyConfig = () => { throw new Error('private renderer detail'); };
+  });
+  await input.fill('20');
+  await input.press('Enter');
+  await input.press('Tab');
+  await expect(input).toHaveValue('6');
+  await expect(feedback).toHaveText('Không thể áp dụng. Giá trị trước đó vẫn được giữ.');
+});
+
+test('production WebGL2 applies phase 1 parameters and preserves them through reset @evidence', async ({ page, isMobile }, testInfo) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await fitSoftwareRuntimeViewport(page, isMobile);
+  await page.goto('/?webgl=1');
+  const supported = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+  test.skip(!supported, 'WebGL2 is unavailable in this browser');
+  await expect(page.locator('#actual-backend')).toHaveText('WebGL2', { timeout: 60_000 });
+  await openStudioTab(page, 'sim');
+  await page.locator('#particle-count-exact').fill('1000');
+  await page.locator('#particle-count-exact').press('Enter');
+  await page.locator('#toggle-preview').click();
+
+  for (const [id, value] of [['spawn-radius', '12.345'], ['lifetime', '2.001'],
+    ['attractor-radius', '8.123'], ['attractor-damping', '0.912']]) {
+    await page.locator(`#${id}`).fill(value);
+    await page.locator(`#${id}`).press('Enter');
+  }
+  await page.locator('#mode-vortex').click();
+  await page.locator('#vortex-damping').fill('0.981');
+  await page.locator('#vortex-damping').press('Enter');
+  await page.locator('#reset-preview').click();
+  await page.locator('#toggle-preview').click();
+  await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20_000 });
+  await expect(page.locator('#actual-backend')).toHaveText('WebGL2');
+  const downloaded = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
+  await page.locator('#export-preset').click();
+  const json = await readFile(await (await downloaded).path(), 'utf8');
+  expect(parsePresetDocument(json).config).toMatchObject({
+    mode: 'vortex',
+    simulation: { particleCount: 1000, spawnRadius: 12.345, lifetime: 2.001 },
+    modes: {
+      attractor: { attractorRadius: 8.123, attractorDamping: 0.912 },
+      vortex: { vortexDamping: 0.981 },
+    },
+  });
+  await testInfo.attach('phase-1-webgl2.json', { body: json, contentType: 'application/json' });
+  expect(errors).toEqual([]);
 });

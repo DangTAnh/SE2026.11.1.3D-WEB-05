@@ -1,4 +1,4 @@
-import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererStatus } from '../../core/renderer/RendererPort.ts';
+import { MAX_FPS_MEASUREMENT_AGE_MS, MAX_GPU_MEASUREMENT_AGE_MS, type RendererStatus } from '../../core/renderer/RendererPort.ts';
 import type { ActualBackend } from '../../core/types/backend.ts';
 
 export type RuntimePhase = 'initializing' | 'ready' | 'fallback' | 'unsupported' | 'error';
@@ -38,7 +38,8 @@ export function createInitializingRuntimeState(): UiRuntimeState {
 }
 
 export function formatFps(state: UiRuntimeState): string {
-  return state.fps === null ? '—' : `${Math.round(state.fps)} FPS`;
+  if (state.fps === null) return '—';
+  return state.fps < 1 ? '<1 FPS' : `${Math.round(state.fps)} FPS`;
 }
 
 export function formatGpuTiming(state: UiRuntimeState): string {
@@ -69,15 +70,20 @@ export function createRendererRuntimeState(status?: RendererStatus, failed = fal
     && Number.isFinite(status.gpuTimeMs) && status.gpuTimeMs > 0
     && measurementAgeMs !== null && Number.isFinite(measurementAgeMs)
     && measurementAgeMs >= 0 && measurementAgeMs <= MAX_GPU_MEASUREMENT_AGE_MS;
-  const fps = status.running && status.fps !== null && Number.isFinite(status.fps) && status.fps >= 0
-    ? status.fps : null;
+  const fpsAge = status.fpsAgeMs;
+  const validFps = status.fps !== null && Number.isFinite(status.fps) && status.fps > 0;
+  const validFpsAge = fpsAge != null && Number.isFinite(fpsAge) && fpsAge >= 0;
+  const fps = status.running && validFps && validFpsAge && fpsAge <= MAX_FPS_MEASUREMENT_AGE_MS ? status.fps : null;
+  let fpsDetail = 'Không có số đo hợp lệ';
+  if (!status.running) fpsDetail = 'Mô phỏng đang tạm dừng';
+  else if (fps !== null) fpsDetail = 'Dữ liệu từ renderer';
+  else if (validFps) fpsDetail = validFpsAge ? 'Số đo FPS đã cũ' : 'Chưa xác định độ mới';
   return {
     phase: fallback ? 'fallback' : 'ready', actualBackend: status.actual,
     backendLabel: status.actual === 'webgpu' ? 'WebGPU' : fallback ? 'WebGL2 fallback' : 'WebGL2',
     backendDetail: fallback ? 'Renderer báo đang dùng WebGL2 thay cho WebGPU' : 'Backend do renderer báo cáo',
     fps,
-    fpsDetail: !status.running ? 'Mô phỏng đang tạm dừng'
-      : fps === null ? 'Không có số đo hợp lệ' : 'Chưa xác định độ mới',
+    fpsDetail,
     gpuTimeMs: gpuTimingAvailable ? status.gpuTimeMs : null,
     gpuTimingAvailable,
     gpuTimingDetail: !status.running ? 'Mô phỏng đang tạm dừng'

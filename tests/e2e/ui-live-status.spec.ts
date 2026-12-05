@@ -21,15 +21,15 @@ test('production WebGL2 shows live FPS and clears metrics when paused', async ({
   await openStudioTab(page, 'sim');
   await page.locator('#particle-count').fill('1000');
   await page.locator('#studio-inspector-toggle').click();
-  await expect(page.locator('#runtime-fps')).toHaveText(/^\d+ FPS$/, { timeout: 20_000 });
-  await expect(page.locator('#runtime-fps-detail')).toHaveText('Chưa xác định độ mới');
+  await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20_000 });
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Dữ liệu từ renderer');
   await page.screenshot({ path: testInfo.outputPath('live-webgl2.png') });
   await page.locator('#toggle-preview').click();
   await expect(page.locator('#runtime-fps')).toHaveText('—');
   await expect(page.locator('#gpu-timing')).toHaveText('Không khả dụng');
   await expect(page.locator('#gpu-timing-detail')).toContainText('tạm dừng');
   await page.locator('#toggle-preview').click();
-  await expect(page.locator('#runtime-fps')).toHaveText(/^\d+ FPS$/, { timeout: 20_000 });
+  await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20_000 });
 });
 
 test('pending init shows loading without fabricated metrics, then displays the initialized port', async ({ page }) => {
@@ -50,9 +50,15 @@ test('live status replaces metrics and backend identity across failure and recov
   await page.clock.install();
   await page.goto(fixturePage);
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
-  await page.evaluate(() => window.uiTest.setStatus({ fps: 61.7, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 1.25 }));
+  await page.evaluate(() => window.uiTest.setStatus({ fps: 61.7, fpsAgeMs: 0, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 1.25 }));
   await page.clock.fastForward(500);
   await expect(page.locator('#runtime-fps')).toHaveText('62 FPS');
+  await expect(page.locator('#gpu-timing')).toHaveText('1.25 ms');
+
+  await page.evaluate(() => window.uiTest.setStatus({ fpsAgeMs: 2001 }));
+  await page.clock.fastForward(500);
+  await expect(page.locator('#runtime-fps')).toHaveText('—');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Số đo FPS đã cũ');
   await expect(page.locator('#gpu-timing')).toHaveText('1.25 ms');
 
   await page.evaluate(() => window.uiTest.setStatus({ measurementAgeMs: 2_001 }));
@@ -63,7 +69,7 @@ test('live status replaces metrics and backend identity across failure and recov
   await page.clock.fastForward(500);
   await expect(page.locator('#gpu-timing')).toHaveText('Không khả dụng');
 
-  await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', requested: 'webgpu', fps: 48,
+  await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', requested: 'webgpu', fps: 48, fpsAgeMs: 0,
     gpuTimingAvailable: false, measurementAgeMs: null, gpuTimeMs: 0 }));
   await page.clock.fastForward(500);
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2 fallback');
@@ -85,7 +91,7 @@ test('live status replaces metrics and backend identity across failure and recov
 
   await page.evaluate(() => {
     window.uiTest.setFailure(false);
-    window.uiTest.setStatus({ actual: 'webgpu', fps: 60, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 2 });
+    window.uiTest.setStatus({ actual: 'webgpu', fps: 60, fpsAgeMs: 0, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 2 });
   });
   await page.clock.fastForward(500);
   await expect(page.locator('#runtime-phase-label')).toHaveText('READY');
@@ -98,7 +104,7 @@ test('live status replaces metrics and backend identity across failure and recov
 test('paused and invalid samples never keep old GPU timing visible', async ({ page }) => {
   await page.clock.install();
   await page.goto(fixturePage);
-  await page.evaluate(() => window.uiTest.setStatus({ fps: 60, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 3 }));
+  await page.evaluate(() => window.uiTest.setStatus({ fps: 60, fpsAgeMs: 0, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 3 }));
   await page.clock.fastForward(500);
   await expect(page.locator('#gpu-timing')).toHaveText('3.00 ms');
   await page.evaluate(() => window.uiTest.setStatus({ running: false }));
@@ -125,7 +131,7 @@ test('status history respects gaps, lifecycle resets and invalid GPU values', as
   const fps = page.locator('#fps-history');
   const gpu = page.locator('#gpu-history');
   await page.evaluate(() => window.uiTest.setStatus({
-    actual: 'webgpu', running: true, fps: 60, gpuTimingAvailable: true, gpuTimeMs: 1, measurementAgeMs: 10,
+    actual: 'webgpu', running: true, fps: 60, fpsAgeMs: 0, gpuTimingAvailable: true, gpuTimeMs: 1, measurementAgeMs: 10,
   }));
   await page.clock.runFor(1000);
   await expect(fps).toHaveAttribute('d', /M.+L/);
@@ -175,4 +181,63 @@ test('status chart has 60 slots and bounded scale for small, constant and extrem
   expect(paths.small).toMatch(/L96\.00 10\.98$/);
   expect(paths.extreme).toMatch(/M.+M.+L/);
   expect(paths.extreme).not.toMatch(/NaN|Infinity/);
+});
+
+test('FPS disappears when frames stop even though running intent and fresh GPU timing persist', async ({ page }, testInfo) => {
+  await page.clock.install();
+  await page.goto(fixturePage);
+  await page.evaluate(() => {
+    const { port } = window.uiTest;
+    const readStatus = port.getStatus.bind(port);
+    const sampledAt = performance.now();
+    port.getStatus = () => ({
+      ...readStatus(), fps: 60, fpsAgeMs: performance.now() - sampledAt,
+      gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 2,
+    });
+  });
+  await page.clock.fastForward(500);
+  await expect(page.locator('#runtime-fps')).toHaveText('60 FPS');
+  await page.screenshot({ path: testInfo.outputPath('fps-fresh.png') });
+  await page.clock.fastForward(2001);
+  await expect(page.locator('#runtime-fps')).toHaveText('—');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Số đo FPS đã cũ');
+  await expect(page.locator('#gpu-timing')).toHaveText('2.00 ms');
+  await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
+  await page.screenshot({ path: testInfo.outputPath('fps-stale.png') });
+});
+
+test('Studio text and sparkline share the same freshness and validity rules', async ({ page }) => {
+  const start = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await page.goto(fixturePage);
+  const fpsText = page.locator('#runtime-fps');
+  const fpsPath = page.locator('#fps-history');
+  const gpuPath = page.locator('#gpu-history');
+  const update = async (fps: number, fpsAgeMs: number) => {
+    await page.evaluate(({ fps, fpsAgeMs }) => window.uiTest.setStatus({
+      fps, fpsAgeMs, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 2,
+    }), { fps, fpsAgeMs });
+    await page.clock.runFor(500);
+  };
+
+  await update(60, 0);
+  await expect(fpsText).toHaveText('60 FPS');
+  await update(59, 2000);
+  await expect(fpsText).toHaveText('59 FPS');
+  await expect(fpsPath).toHaveAttribute('d', /^M[^ML]+L[^ML]+$/);
+  await update(59, 2001);
+  await expect(fpsText).toHaveText('—');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Số đo FPS đã cũ');
+  await update(0, 0);
+  await expect(fpsText).toHaveText('—');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Không có số đo hợp lệ');
+  await update(NaN, 0);
+  await expect(fpsText).toHaveText('—');
+  await expect(page.locator('#runtime-fps-detail')).toHaveText('Không có số đo hợp lệ');
+  await update(0.4, 0);
+  await expect(fpsText).toHaveText('<1 FPS');
+  await expect(fpsPath).toHaveAttribute('d', /^M[^ML]+L[^ML]+M[^ML]+$/);
+  await expect(page.locator('#gpu-timing')).toHaveText('2.00 ms');
+  await expect(gpuPath).toHaveAttribute('d', /^M[^ML]+(?:L[^ML]+){5}$/);
 });

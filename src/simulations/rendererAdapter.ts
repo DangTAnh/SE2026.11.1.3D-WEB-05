@@ -17,6 +17,7 @@ import { createVortexKernel } from './shared/vortexKernel.ts';
 import { createParticleBuffers, type ParticleBuffers } from './shared/particleBuffers.ts';
 import { BackendUnavailableError, startBackend, type InitializedBackend } from './backend/fallback.ts';
 import { resolveFreshComputeTime } from './backend/gpuTiming.ts';
+import { FrameRate } from './backend/frameRate.ts';
 
 const MAX_FRAME_DELTA = 0.05;
 // At 60 FPS this samples about 6 times/second; the 2 s freshness window
@@ -85,9 +86,7 @@ export class ThreeRendererAdapter implements RendererPort {
   #invalidateRender = (): void => { this.#needsRender = true; };
   #runningIntent = false;
   #disposed = false;
-  #fps = 0;
-  #fpsFrames = 0;
-  #fpsStartedAt = 0;
+  #frameRate = new FrameRate();
   #lastFrameAt = 0;
   #target: RendererTarget = { width: 1, height: 1, pixelRatio: 1 };
   #gpuTimingSupported = false;
@@ -442,8 +441,6 @@ export class ThreeRendererAdapter implements RendererPort {
       this.#running = this.#runningIntent;
       if (this.#running) {
         this.#lastFrameAt = 0;
-        this.#fpsFrames = 0;
-        this.#fpsStartedAt = performance.now();
       }
       this.#unavailableNotice?.remove();
       this.#unavailableNotice = null;
@@ -491,6 +488,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#invalidateRender();
 
     if (renderer && countChanged && this.#buffers) {
+      this.#frameRate.invalidate();
       this.#watchCompute(() => renderer.compute(this.#buffers!.initKernel), renderer);
     } else if (renderer && modeChanged) {
       this.#selectComputeKernel();
@@ -506,8 +504,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#runningIntent = true;
     this.#running = true;
     this.#lastFrameAt = 0;
-    this.#fpsFrames = 0;
-    this.#fpsStartedAt = performance.now();
+    this.#frameRate.invalidate();
   }
 
   pause(): void {
@@ -515,6 +512,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#running = false;
     this.#clearGpuTiming();
     this.#invalidateRender();
+    this.#frameRate.invalidate();
   }
 
   resize(target: RendererTarget): void {
@@ -525,14 +523,16 @@ export class ThreeRendererAdapter implements RendererPort {
   reset(): void {
     if (!this.#renderer || this.#disposed) return;
     this.#clearGpuTiming();
+    this.#frameRate.invalidate();
     if (this.#buffers) this.#watchCompute(() => this.#renderer!.compute(this.#buffers!.initKernel), this.#renderer);
     this.#invalidateRender();
   }
 
   getStatus(): RendererStatus {
+    const now = performance.now();
     const measurementAgeMs = this.#gpuTimeSampledAt === null
       ? null
-      : performance.now() - this.#gpuTimeSampledAt;
+      : now - this.#gpuTimeSampledAt;
     const gpuTimingAvailable = this.#gpuTimingAvailable
       && this.#gpuTimeMs !== null
       && measurementAgeMs !== null
@@ -545,7 +545,7 @@ export class ThreeRendererAdapter implements RendererPort {
       running: this.#running,
       gpuTimingAvailable,
       measurementAgeMs,
-      fps: this.#fps > 0 ? this.#fps : null,
+      ...this.#frameRate.status(now),
       gpuTimeMs: gpuTimingAvailable ? this.#gpuTimeMs : null,
     };
   }
@@ -687,13 +687,6 @@ export class ThreeRendererAdapter implements RendererPort {
           if (!this.#watchCompute(() => renderer.compute(this.#computeKernel!), renderer, sampleGpuTime)) return;
         }
       }
-      this.#fpsFrames += 1;
-      const elapsed = time - this.#fpsStartedAt;
-      if (elapsed >= 500) {
-        this.#fps = (this.#fpsFrames * 1000) / elapsed;
-        this.#fpsFrames = 0;
-        this.#fpsStartedAt = time;
-      }
     }
 
     const controlsDelta = this.#lastFrameAt === 0 ? 0 : Math.min(MAX_FRAME_DELTA, Math.max(0, (time - this.#lastFrameAt) / 1000));
@@ -702,6 +695,7 @@ export class ThreeRendererAdapter implements RendererPort {
     if (this.#running || this.#needsRender) {
       this.#needsRender = false;
       renderer.render(scene, camera);
+      if (this.#running && this.#renderer === renderer) this.#frameRate.recordFrame(time, performance.now());
     }
   };
 
@@ -808,9 +802,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#gpuTimingSupported = false;
     this.#clearGpuTiming();
     this.#computeFrames = 0;
-    this.#fps = 0;
-    this.#fpsFrames = 0;
-    this.#fpsStartedAt = 0;
+    this.#frameRate.invalidate();
     this.#lastFrameAt = 0;
   }
 

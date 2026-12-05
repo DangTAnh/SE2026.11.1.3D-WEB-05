@@ -243,5 +243,5 @@ test('production applies WebGL2, WebGPU and Auto without reload and resumes afte
   }
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentId);
   await page.locator('#toggle-preview').click();
-  await expect(page.locator('#runtime-fps')).toHaveText(/^\d+ FPS$/, { timeout: 20000 });
+  await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20000 });
 });

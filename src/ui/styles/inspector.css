@@ -72,3 +72,18 @@ input[type='color'] {
 @media (pointer: coarse) {
   .range-field input { height: 44px; }
 }
+
+.particle-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 86px; align-items: center; gap: 10px; }
+.strength-scale { display: flex; justify-content: space-between; color: var(--ui-muted); font-size: 11px; }
+.preset-parameter, #particle-count-exact {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 9px;
+  border: 1px solid var(--ui-muted);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-raised);
+  color: var(--ui-text);
+}
+.preset-parameter[aria-invalid='true'], #particle-count-exact[aria-invalid='true'] { border-color: var(--ui-danger); }
+.preset-parameter-error, #particle-count-error { color: var(--ui-danger); margin-top: 5px; font-size: 12px; }
+.preset-parameter-error:empty, #particle-count-error:empty { display: none; }
