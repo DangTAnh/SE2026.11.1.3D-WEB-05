@@ -187,7 +187,13 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     if (value === current.simulation.particleCount) return;
     const next = cloneConfig(current);
     next.simulation.particleCount = value;
-    callbacks.updateConfig(next, true);
+    try {
+      callbacks.updateConfig(next, true);
+    } catch {
+      exactCount.value = String(callbacks.getConfig().simulation.particleCount);
+      byId<HTMLElement>('particle-count-error').textContent =
+        'Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.';
+    }
   };
   const commitExactCount = (): void => {
     if (!exactCount.validity.valid || !Number.isInteger(exactCount.valueAsNumber)) {
@@ -201,13 +207,7 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     exactCount.value = String(value);
     if (value === callbacks.getConfig().simulation.particleCount) return;
     invalidateImport();
-    try {
-      commitCount(value);
-    } catch {
-      exactCount.value = String(callbacks.getConfig().simulation.particleCount);
-      byId<HTMLElement>('particle-count-error').textContent =
-        'Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.';
-    }
+    commitCount(value);
   };
   listen(exactCount, 'input', () => {
     invalidateImport();

@@ -275,6 +275,13 @@ test('exact count follows import and defaults and restores the applied value on 
   await expect(feedback).toHaveText('Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.');
   await count.press('Tab');
   await expect(feedback).toBeVisible();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.locator('#particle-count').fill('3000');
+  await expect(count).toHaveValue('65536');
+  await expect(page.locator('#particle-count')).toHaveValue('65536');
+  await expect(feedback).toHaveText('Không thể áp dụng số hạt. Số hạt trước đó vẫn được giữ.');
+  expect(errors).toEqual([]);
 });
 
 test('preset v2 parameters preserve each mode and round-trip with metadata', async ({ page }) => {
