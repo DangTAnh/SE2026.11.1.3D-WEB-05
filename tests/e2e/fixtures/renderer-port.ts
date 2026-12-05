@@ -1,3 +1,4 @@
+import { installVisualFixture } from './studio-visual-prototype.ts';
 import '../../../src/ui/styles/main.css';
 import '../../../src/ui/styles/tokens.css';
 import { composeLab } from '../../../src/composition.ts';
@@ -57,3 +58,12 @@ window.uiTest = {
   setStatus: (status) => { port.setStatus(status); },
   setFailure: (failed) => { port.failed = failed; },
 };
+
+declare global {
+  interface Window { studioVisualTest?: ReturnType<typeof installVisualFixture>; }
+}
+
+const visualPanel = document.querySelector<HTMLElement>('#studio-panel-visual');
+if (visualPanel && new URLSearchParams(location.search).has('visual-prototype')) {
+  window.studioVisualTest = installVisualFixture(visualPanel);
+}
