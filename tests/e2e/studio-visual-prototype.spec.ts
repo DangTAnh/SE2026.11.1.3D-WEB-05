@@ -104,3 +104,41 @@ test('prototype downloads a fixture PNG, handles failure and ignores capture aft
   await expect(feedback).toHaveText('Đã nhận PNG thử nghiệm.');
   await expect(page.locator('body')).toHaveAttribute('data-prototype-downloads', '1');
 });
+
+test('keyboard reaches supported prototype controls and skips unsupported capabilities', async ({ page, isMobile }, testInfo) => {
+  if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
+  const section = page.getByRole('region', { name: 'Hiệu ứng và PNG thử nghiệm' });
+  const controls = section.locator('input, select, button');
+  const cameraDistance = page.locator('#camera-distance');
+  const bloom = section.getByRole('checkbox', { name: 'Bật Bloom' });
+  const capture = section.getByRole('button', { name: 'Xuất PNG thử nghiệm' });
+  await expect(controls).toHaveCount(9);
+  await page.evaluate(() => window.studioVisualTest!.setBackend('unavailable'));
+  for (const control of await controls.all()) await expect(control).toBeDisabled();
+  await cameraDistance.focus();
+  await page.keyboard.press('Tab');
+  expect(await section.evaluate(node => node.contains(document.activeElement))).toBe(false);
+  await bloom.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('unsupported.png') });
+
+  await page.evaluate(() => window.studioVisualTest!.setBackend('full'));
+  await cameraDistance.focus();
+  await page.keyboard.press('Tab');
+  await expect(bloom).toBeFocused();
+  expect(await bloom.evaluate(node => node.matches(':focus-visible'))).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(bloom).toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath('focus-bloom.png') });
+  for (const control of (await controls.all()).slice(1)) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+    expect(await control.evaluate(node => node.matches(':focus-visible'))).toBe(true);
+  }
+  await expect(capture).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('focus-png.png') });
+  await page.keyboard.press('Enter');
+  await expect(capture).toBeDisabled();
+  await page.evaluate(() => window.studioVisualTest!.finishCapture(true));
+  await expect(section.getByRole('status')).toHaveText('Không thể xuất PNG thử nghiệm.');
+  await expect(capture).toBeEnabled();
+});
