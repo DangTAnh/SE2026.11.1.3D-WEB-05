@@ -16,7 +16,11 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A normal run is 11-14 minutes, but three Playwright attempts of one slow
+    # test can add ~6 minutes. At 20 the job was cancelled mid-run twice
+    # (dev@b016a7b, PR #143), which reports nothing instead of a result. Keep
+    # this above that worst case; see #145 before lowering it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
