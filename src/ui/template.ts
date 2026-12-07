@@ -42,7 +42,7 @@ export function createLabMarkup(): string {
           </div>
           <div class="playback" role="group" aria-label="Điều khiển mô phỏng">
             <button id="toggle-preview" data-runtime-control type="button" aria-label="Tạm dừng xem trước" title="Phát / tạm dừng (Space)" aria-keyshortcuts="Space">Ⅱ</button>
-            <button id="reset-preview" data-runtime-control type="button" aria-label="Khởi tạo lại xem trước" title="Khởi tạo lại (R)" aria-keyshortcuts="R">Đặt lại</button>
+            <button id="reset-preview" data-runtime-control type="button" aria-label="Đặt lại mô phỏng" title="Đặt lại (R)" aria-keyshortcuts="R">Đặt lại</button>
           </div>
         </div>
 
