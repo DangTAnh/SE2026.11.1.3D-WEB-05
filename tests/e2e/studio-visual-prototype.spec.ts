@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { openStudioTab } from '../support/studioNavigation.ts';
 
@@ -22,7 +23,7 @@ test('prototype replays the committed look after a capability downgrade and reco
   await bloom.check();
   await trail.check();
   for (const [name, value] of [['bloomStrength', '1.7'], ['bloomRadius', '0.63'],
-    ['bloomThreshold', '0.22'], ['trailsDamping', '0.79']]) {
+    ['bloomThreshold', '0.22'], ['trailsDamping', '0.89']]) {
     const input = page.locator(`[name="${name}"]`);
     await input.fill(value);
     await input.press('Tab');
@@ -32,7 +33,7 @@ test('prototype replays the committed look after a capability downgrade and reco
   const calls = () => page.evaluate(() => window.studioVisualTest!.calls);
   const expected = {
     bloomEnabled: true, bloomStrength: 1.7, bloomRadius: 0.63, bloomThreshold: 0.22,
-    trailsEnabled: true, trailsDamping: 0.79, colorMode: 'velocity',
+    trailsEnabled: true, trailsDamping: 0.89, colorMode: 'velocity',
   };
   expect((await calls()).slice(-2)).toEqual([expected, 'closeup']);
 
@@ -45,15 +46,18 @@ test('prototype replays the committed look after a capability downgrade and reco
   await expect(page.locator('#prototype-feedback')).toContainText('Đã giữ giá trị trước');
   await page.evaluate(() => {
     window.studioVisualTest!.rejectUpdates(false);
-    window.studioVisualTest!.setBackend('fallback');
+    window.studioVisualTest!.downgradeCurrent();
   });
   await expect(bloom).toBeDisabled();
   await expect(bloom).not.toBeChecked();
   await expect(trail).toBeDisabled();
   await expect(color).toHaveValue('solid');
   expect(await color.locator('option[value="velocity"]').evaluate((option: HTMLOptionElement) => option.disabled)).toBe(true);
-  await expect(camera).toHaveValue('closeup');
+  await expect(camera).toHaveValue('orbit');
   await expect(capture).toBeDisabled();
+  await expect(page.locator('#prototype-visual-state')).toHaveText(
+    'webgpu · Yêu cầu: Bloom bật, Trails bật, velocity, closeup. Đang áp dụng: Bloom tắt, Trails tắt, solid, orbit.',
+  );
   expect((await calls()).at(-2)).toMatchObject({ bloomEnabled: false, trailsEnabled: false, colorMode: 'solid' });
 
   await page.evaluate(() => window.studioVisualTest!.setBackend('full'));
@@ -61,6 +65,19 @@ test('prototype replays the committed look after a capability downgrade and reco
   await expect(trail).toBeChecked();
   await expect(capture).toBeEnabled();
   expect((await calls()).slice(-2)).toEqual([expected, 'closeup']);
+
+  await page.locator('#reset-preview').click();
+  await expect(bloom).toBeChecked();
+  await expect(camera).toHaveValue('closeup');
+  await openStudioTab(page, 'presets');
+  await page.locator('#restore-defaults').click();
+  await openStudioTab(page, 'visual');
+  await expect(bloom).not.toBeChecked();
+  await expect(trail).not.toBeChecked();
+  await expect(camera).toHaveValue('orbit');
+  await expect(page.locator('[name="bloomRadius"]')).toHaveValue('0.4');
+  await expect(page.locator('[name="bloomThreshold"]')).toHaveValue('0.1');
+  await expect(page.locator('[name="trailsDamping"]')).toHaveValue('0.92');
 });
 
 test('prototype downloads a fixture PNG, handles failure and ignores capture after backend recovery', async ({ page }) => {
@@ -69,8 +86,14 @@ test('prototype downloads a fixture PNG, handles failure and ignores capture aft
   const feedback = page.locator('#prototype-feedback');
   await capture.click();
   await expect(capture).toBeDisabled();
-  await page.evaluate(() => window.studioVisualTest!.finishCapture(true));
+  await capture.dispatchEvent('click');
+  expect(await page.evaluate(() => window.studioVisualTest!.captureRequests())).toBe(1);
+  await page.evaluate(() => window.studioVisualTest!.finishCapture('failure'));
   await expect(feedback).toHaveText('Không thể xuất PNG thử nghiệm.');
+  await expect(capture).toBeEnabled();
+  await capture.click();
+  await page.evaluate(() => window.studioVisualTest!.finishCapture('cancel'));
+  await expect(feedback).toHaveText('Đã hủy yêu cầu PNG thử nghiệm.');
   await expect(capture).toBeEnabled();
 
   // The old generation must never invoke a DOM download when it completes.
@@ -84,7 +107,7 @@ test('prototype downloads a fixture PNG, handles failure and ignores capture aft
   });
   await capture.click();
   await page.evaluate(async () => {
-    window.studioVisualTest!.setBackend('fallback');
+    window.studioVisualTest!.setBackend('limited');
     await window.studioVisualTest!.finishCapture();
   });
   await expect(capture).toBeDisabled();
@@ -92,6 +115,12 @@ test('prototype downloads a fixture PNG, handles failure and ignores capture aft
   await expect(page.locator('body')).toHaveAttribute('data-prototype-downloads', '0');
 
   await page.evaluate(() => window.studioVisualTest!.setBackend('full'));
+  for (const outcome of ['bad-signature', 'bad-dimensions'] as const) {
+    await capture.click();
+    await page.evaluate(value => window.studioVisualTest!.finishCapture(value), outcome);
+    await expect(feedback).toHaveText('Không thể xuất PNG thử nghiệm.');
+    await expect(page.locator('body')).toHaveAttribute('data-prototype-downloads', '0');
+  }
   const download = page.waitForEvent('download');
   await capture.click();
   await page.evaluate(() => window.studioVisualTest!.finishCapture());
@@ -138,7 +167,18 @@ test('keyboard reaches supported prototype controls and skips unsupported capabi
   await page.screenshot({ path: testInfo.outputPath('focus-png.png') });
   await page.keyboard.press('Enter');
   await expect(capture).toBeDisabled();
-  await page.evaluate(() => window.studioVisualTest!.finishCapture(true));
+  await page.evaluate(() => window.studioVisualTest!.finishCapture('failure'));
   await expect(section.getByRole('status')).toHaveText('Không thể xuất PNG thử nghiệm.');
   await expect(capture).toBeEnabled();
+});
+
+test('visual prototype passes automated accessibility checks @a11y', async ({ page }) => {
+  for (const state of ['full', 'limited'] as const) {
+    await page.evaluate(value => window.studioVisualTest!.setBackend(value), state);
+    const { violations } = await new AxeBuilder({ page })
+      .include('[aria-label="Hiệu ứng và PNG thử nghiệm"]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(violations).toEqual([]);
+  }
 });
