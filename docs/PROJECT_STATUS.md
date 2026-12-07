@@ -1,5 +1,17 @@
 # PROJECT STATUS — 3D-WEB-05
 
+## 07/12/2026 — Issue #84 file-import Undo candidate
+
+- Candidate work branched from `dev@1b18d58`. The tested code and independent
+  harness are at `024422a`. Focused Chromium passed 70 cases. Full local Verify
+  passed 488 unit/integration and 175 E2E with 25 skips. Shared Load passed 6.
+- The controlled normal-HTTP campaign used 200 submitted jobs and 10 active
+  contexts. All three candidate p95 values exceeded 5 seconds. Historical
+  NFR remains NOT_MET and 200 concurrent users/tasks remain NOT_VERIFIED.
+- [Handoff and evidence](04-testing/VT121-INTEGRATION-HANDOFF.md) records
+  AC1–AC5, transaction behavior, raw data, CI, #143 conflicts and Gallery policy.
+  Group integration confirmation and accountable NFR disposition are pending.
+
 ## 25/11/2026 — Release review follow-up after #114/#115
 
 - Normally merge `dev@2b306ad` into the published Issue #59 documentation branch
