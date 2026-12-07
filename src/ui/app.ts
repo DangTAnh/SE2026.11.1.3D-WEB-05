@@ -1,3 +1,4 @@
+import { CommittedPresetError } from '../presets/importUndo.ts';
 import { cloneConfig, DEFAULT_CONFIG } from '../presets/preset.ts';
 import type { LabConfig } from '../presets/preset.ts';
 import type { RendererPort } from '../core/renderer/RendererPort.ts';
@@ -76,14 +77,18 @@ export function mountLabUI(
     catch { throw new Error('Không thể khởi tạo lại mô phỏng. Vui lòng thử lại.'); }
   };
 
-  const updateConfig = (next: LabConfig, shouldReset = false, metadata?: { name?: string }): void => {
+  const updateConfig = (next: LabConfig, shouldReset = false, metadata?: { name?: string; rollback?: boolean }): void => {
     if (disposed) return;
     const countChanged = next.simulation.particleCount !== config.simulation.particleCount;
     try {
       rendererPort?.applyConfig(cloneConfig(next));
-    } catch {
+    } catch (error) {
       renderLabControls(config);
-      throw new Error('Không thể áp dụng cấu hình. Cấu hình trước vẫn được giữ trong UI.');
+      if (metadata?.rollback) {
+        configApplied = false;
+        refreshStatus();
+      }
+      throw new Error('Không thể áp dụng cấu hình. Cấu hình trước vẫn được giữ trong UI.', { cause: error });
     }
     configApplied = true;
     config = cloneConfig(next);
@@ -93,7 +98,7 @@ export function mountLabUI(
       try { resetSimulation(); }
       catch {
         refreshStatus();
-        throw new Error('Cấu hình đã được áp dụng. Không thể khởi tạo lại mô phỏng; vui lòng thử Reset.');
+        throw new CommittedPresetError('Cấu hình đã được áp dụng. Không thể khởi tạo lại mô phỏng; vui lòng thử Reset.');
       }
     }
     refreshStatus();
@@ -104,8 +109,8 @@ export function mountLabUI(
     updateConfig,
     getPresetDocument: () => ({ schemaVersion: 2, app: '3D-WEB-05',
       ...(presetName === undefined ? {} : { name: presetName }), config: cloneConfig(config) }),
-    importPresetDocument: document => updateConfig(document.config, true,
-      document.name === undefined ? {} : { name: document.name }),
+    importPresetDocument: (document, reset) => updateConfig(document.config, reset,
+      { ...(document.name === undefined ? {} : { name: document.name }), rollback: !reset }),
     restoreDefaults: () => updateConfig(cloneConfig(DEFAULT_CONFIG), true, {}),
     resetSimulation: () => { resetSimulation(); refreshStatus(); },
     toggleSimulation: () => {

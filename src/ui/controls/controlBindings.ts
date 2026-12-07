@@ -1,11 +1,13 @@
 import {
   cloneConfig,
   downloadPresetDocument,
-  parsePresetDocument,
+
   type LabConfig,
   type PresetDocument,
 } from '../../presets/preset.ts';
+import { CommittedPresetError, createImportUndo } from '../../presets/importUndo.ts';
 import { byId } from '../dom.ts';
+import { createPresetFileReader } from './presetFile.ts';
 import type { ToastTone } from '../notifications.ts';
 
 const formatNumber = (value: number): string =>
@@ -15,7 +17,7 @@ interface ControlCallbacks {
   getConfig: () => LabConfig;
   updateConfig: (next: LabConfig, resetSimulation?: boolean) => void;
   getPresetDocument: () => PresetDocument;
-  importPresetDocument: (document: PresetDocument) => void;
+  importPresetDocument: (document: PresetDocument, resetSimulation: boolean) => void;
   restoreDefaults: () => void;
   resetSimulation: () => void;
   toggleSimulation: () => void;
@@ -56,9 +58,19 @@ export function renderLabControls(config: LabConfig): void {
 export function bindLabControls(callbacks: ControlCallbacks): () => void {
   const disposers: Array<() => void> = [];
   let disposed = false;
-  // Selection and deliberate config edits own intent, not file-read completion.
-  let importGeneration = 0;
-  const invalidateImport = (): void => { importGeneration += 1; };
+  const owner = Symbol('preset session');
+  const session = createImportUndo(owner, callbacks.getPresetDocument, callbacks.importPresetDocument);
+  const undoButton = byId<HTMLButtonElement>('undo-import');
+  const syncUndo = (): void => { undoButton.disabled = !session.canUndo(owner); };
+
+  const reader = createPresetFileReader(text => {
+    try { session.importText(owner, text); } finally { syncUndo(); }
+  }, callbacks.notify);
+  const invalidateImport = (): void => {
+    reader.invalidate();
+    session.invalidate(owner);
+    syncUndo();
+  };
   const listen = (
     element: HTMLElement,
     event: string,
@@ -154,29 +166,34 @@ export function bindLabControls(callbacks: ControlCallbacks): () => void {
     }
   });
 
-  listen(byId<HTMLButtonElement>('import-preset'), 'click', () => {
+  const importButton = byId<HTMLButtonElement>('import-preset');
+  listen(importButton, 'click', () => {
     byId<HTMLInputElement>('preset-file').click();
+  });
+
+  listen(undoButton, 'click', () => {
+    reader.invalidate();
+    const hadFocus = document.activeElement === undoButton;
+    try {
+      if (session.undo(owner)) callbacks.notify('Đã hoàn tác import preset.');
+    } catch (error) {
+      callbacks.notify(
+        error instanceof Error ? error.message : 'Không thể hoàn tác preset.',
+        error instanceof CommittedPresetError ? 'info' : 'error',
+      );
+    } finally {
+      syncUndo();
+      if (hadFocus && undoButton.disabled) importButton.focus();
+    }
   });
 
   listen(byId<HTMLInputElement>('preset-file'), 'change', async (event) => {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    const generation = ++importGeneration;
-    const isCurrent = (): boolean => !disposed && generation === importGeneration;
-    // Capture first, clear synchronously: repeat selection works and an older
-    // completion never clears the input belonging to a newer selection.
+    // Clear before awaiting so cancelled reads also allow same-file selection.
     input.value = '';
-    try {
-      if (file.size > 1_000_000) throw new Error('Tệp preset vượt quá giới hạn 1 MB.');
-      const text = await file.text();
-      if (!isCurrent()) return;
-      const next = parsePresetDocument(text);
-      callbacks.importPresetDocument(next);
-      if (isCurrent()) callbacks.notify('Đã nhập preset hợp lệ.');
-    } catch (error) {
-      if (isCurrent()) callbacks.notify(error instanceof Error ? error.message : 'Không thể đọc preset.', 'error');
-    }
+    await reader.read(file);
   });
 
   listen(byId<HTMLButtonElement>('restore-defaults'), 'click', () => {
