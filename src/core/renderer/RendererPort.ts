@@ -11,6 +11,7 @@
  */
 import type { ActualBackend, BackendPreference } from '../types/backend.ts';
 import type { LabConfig } from '../types/config.ts';
+import type { CameraPreset, VisualEffectsState } from '../types/visual.ts';
 
 /** GPU timing older than this is stale and must not be reported as available. */
 export const MAX_GPU_MEASUREMENT_AGE_MS = 2_000;
@@ -53,6 +54,16 @@ export interface RendererPort {
 
   /** Applies simulation parameters. Count changes rebuild and reseed particle buffers, so callers need not also reset. Safe to call while dragging. */
   applyConfig(config: Readonly<LabConfig>): void;
+
+  /**
+   * Applies runtime visual effects. Optional: a backend that cannot render an
+   * effect ignores that field rather than throwing. Not simulation config, so it
+   * never changes `configHash`.
+   */
+  applyVisualEffects?(fx: Readonly<VisualEffectsState>): void;
+
+  /** Moves the camera to a named view preset. Optional for adapters without camera control. */
+  setCameraPreset?(preset: CameraPreset): void;
 
   start(): void;
   pause(): void;

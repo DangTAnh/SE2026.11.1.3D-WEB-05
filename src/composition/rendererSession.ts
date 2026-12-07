@@ -1,5 +1,6 @@
 import type { RendererPort, RendererStatus, RendererTarget } from '../core/renderer/RendererPort.ts';
 import type { ActualBackend, BackendPreference } from '../core/types/backend.ts';
+import type { CameraPreset, VisualEffectsState } from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import type { BackendSwitchResult, RendererCandidate } from './backendSwitch.ts';
 
@@ -13,6 +14,8 @@ export class RendererSession implements RendererPort {
   #generation = 0;
   #disposed = false;
   #runIntent = false;
+  #visualEffects: Readonly<VisualEffectsState> | null = null;
+  #cameraPreset: CameraPreset | null = null;
   #target: RendererTarget = { width: 1, height: 1, pixelRatio: 1 };
 
   constructor(
@@ -53,6 +56,8 @@ export class RendererSession implements RendererPort {
       if (!isCurrent()) return result('superseded');
       candidate.port.pause();
       candidate.port.applyConfig({ ...cloneConfig(this.#config), backendPreference: requested });
+      if (this.#visualEffects) candidate.port.applyVisualEffects?.(this.#visualEffects);
+      if (this.#cameraPreset) candidate.port.setCameraPreset?.(this.#cameraPreset);
       candidate.port.resize?.(this.#target);
       if (actual === 'unavailable' || candidate.port.getStatus().actual !== actual) return result('failed');
       // Candidate initialization is paused. Stop the old simulation before starting
@@ -90,6 +95,20 @@ export class RendererSession implements RendererPort {
     if (this.#disposed) return;
     this.#active?.port.applyConfig(config);
     this.#config = cloneConfig(config);
+  }
+
+  /** Caches the latest view state and forwards it; a later backend keeps it. */
+  applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
+    if (this.#disposed) return;
+    this.#visualEffects = Object.freeze({ ...fx });
+    this.#active?.port.applyVisualEffects?.(this.#visualEffects);
+  }
+
+  /** Caches the latest preset; a later backend re-applies it before commit. */
+  setCameraPreset(preset: CameraPreset): void {
+    if (this.#disposed) return;
+    this.#cameraPreset = preset;
+    this.#active?.port.setCameraPreset?.(preset);
   }
 
   start(): void {
