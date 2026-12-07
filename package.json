@@ -20,14 +20,14 @@
     "verify": "npm run typecheck && npm run typecheck:tests && npm test && npm run test:e2e && npm run build"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
-    "@playwright/test": "^1.64.0",
-    "@types/node": "^26.6.6",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "@types/three": "0.187.0",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
     "typescript": "^5.8.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "engines": {
