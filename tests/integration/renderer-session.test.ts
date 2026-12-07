@@ -330,6 +330,27 @@ test('visual effects and camera preset reach the active port and survive a backe
   session.dispose();
 });
 
+test('a rejected view-state forward keeps the previously accepted state for the next backend', async () => {
+  const first = new FakeRenderer({ actual: 'webgpu' });
+  const next = new FakeRenderer({ actual: 'webgl2' });
+  const { session } = makeHarness([first, next]);
+  await session.init(target);
+  session.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true });
+  session.setCameraPreset('top');
+
+  first.applyVisualEffects = () => { throw new Error('rejected effects'); };
+  first.setCameraPreset = () => { throw new Error('rejected preset'); };
+  expect(() => session.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, trailsEnabled: true }))
+    .toThrow('rejected effects');
+  expect(() => session.setCameraPreset('side')).toThrow('rejected preset');
+
+  await session.reinitialize();
+
+  expect(next.lastVisualEffects).toMatchObject({ bloomEnabled: true, trailsEnabled: false });
+  expect(next.lastCameraPreset).toBe('top');
+  session.dispose();
+});
+
 test('a disposed session stops forwarding view state', async () => {
   const port = new FakeRenderer({ actual: 'webgl2' });
   const { session } = makeHarness([port]);

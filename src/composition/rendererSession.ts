@@ -97,18 +97,19 @@ export class RendererSession implements RendererPort {
     this.#config = cloneConfig(config);
   }
 
-  /** Caches the latest view state and forwards it; a later backend keeps it. */
+  /** Forwards the latest view state; the cache commits only after the active port accepts it. */
   applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
     if (this.#disposed) return;
-    this.#visualEffects = Object.freeze({ ...fx });
-    this.#active?.port.applyVisualEffects?.(this.#visualEffects);
+    const snapshot = Object.freeze({ ...fx });
+    this.#active?.port.applyVisualEffects?.(snapshot);
+    this.#visualEffects = snapshot;
   }
 
-  /** Caches the latest preset; a later backend re-applies it before commit. */
+  /** Forwards the latest preset; the cache commits only after the active port accepts it. */
   setCameraPreset(preset: CameraPreset): void {
     if (this.#disposed) return;
-    this.#cameraPreset = preset;
     this.#active?.port.setCameraPreset?.(preset);
+    this.#cameraPreset = preset;
   }
 
   start(): void {
