@@ -1,0 +1,74 @@
+.settings {
+  grid-area: 1 / -2;
+  align-self: start;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 28%);
+}
+.settings-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 8px 3px 13px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.settings-head h2 { font-size: 17px; font-weight: 700; }
+.settings-head button { min-width: 44px; font-size: 20px; line-height: 1; }
+.studio-tabs { display: flex; gap: 4px; padding: 4px 7px; border-bottom: 1px solid var(--ui-border); }
+.studio-tabs button { flex: 1 1 auto; white-space: nowrap; padding: 0 5px; font-size: 12px; }
+.studio-tabs button[aria-selected='true'] { color: #b5e9ff; background: #183444; border-color: #4a829d; }
+.panel-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Leave room around the control when native Tab navigation scrolls it into view. */
+  scroll-padding-block: var(--ui-focus-clearance);
+}
+.control-section { display: grid; gap: 7px; padding: 10px 13px; }
+.control-section + .control-section { border-top: 1px solid var(--ui-border); }
+.control-section h3 { font-size: 13px; font-weight: 700; color: var(--ui-text); }
+.field-label, .check-field {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.field-label output { color: #b5e9ff; font-variant-numeric: tabular-nums; }
+.range-field input { width: 100%; height: 30px; display: block; margin: 0; cursor: pointer; }
+.color-row, .check-field { display: flex; align-items: center; gap: 7px; }
+.color-label, .check-field { min-height: 44px; }
+.check-field { justify-content: flex-start; cursor: pointer; }
+.check-field input { width: 17px; height: 17px; }
+input[type='color'] {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-raised);
+  cursor: pointer;
+}
+.field-hint { font-size: 11px; color: var(--ui-muted); }
+.preset-actions { display: flex; gap: 6px; }
+.preset-actions > button { flex: 1 1 auto; }
+.button.primary { color: #b5e9ff; border-color: #4a829d; background: #183444; }
+.gallery-list { display: grid; gap: 5px; }
+.gallery-item { display: grid; grid-template-columns: 10px 1fr; gap: 2px 9px; align-items: center; text-align: left; padding-block: 8px; }
+.gallery-item .swatch { grid-row: span 3; height: 28px; border-radius: 3px; }
+.gallery-item strong { font-weight: 700; }
+.gallery-meta { color: #b5e9ff; font-size: 11px; font-variant-numeric: tabular-nums; }
+.gallery-item small { color: var(--ui-muted); }
+@media (max-width: 640px) {
+  .settings {
+    grid-area: 2 / 1;
+    align-self: end;
+    max-height: min(40dvh, 100%);
+  }
+  .settings-head h2 { font-size: 15px; }
+}
+@media (pointer: coarse) {
+  .range-field input { height: 44px; }
+}

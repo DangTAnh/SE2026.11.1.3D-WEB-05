@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { cloneConfig, DEFAULT_CONFIG } from '../../src/presets/preset.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
@@ -20,17 +21,27 @@ const validPreset = {
 test('luồng điều khiển chính hoạt động và không tràn ngang', async ({ page }) => {
   await page.goto(fixturePage);
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Make motion');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('GPU Particle Lab');
   await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
 
   await page.locator('#mode-vortex').click();
   await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#scene-mode')).toHaveText('VORTEX FIELD');
-  await expect(page.locator('#strength-label')).toHaveText('Vortex strength');
+  await expect(page.locator('#strength-label')).toHaveText('Lực xoáy (Vortex)');
 
+  await openStudioTab(page, 'visual');
+  await page.locator('#visual-particle-color').fill('#ff8800');
+  await openStudioTab(page, 'sim');
+  await expect(page.locator('#particle-color')).toHaveValue('#ff8800');
+  await page.locator('#particle-color').fill('#98f0a2');
+  await openStudioTab(page, 'visual');
+  await expect(page.locator('#visual-particle-color')).toHaveValue('#98f0a2');
+
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await expect(page.locator('#speed-value')).toContainText('2,5');
 
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#speed-value')).toContainText('1,2');
@@ -88,6 +99,7 @@ test('preset export tạo JSON đúng schema', async ({ page }) => {
   await page.goto(fixturePage);
 
   const downloadPromise = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
   await page.locator('#export-preset').click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('particle-lab-attractor-preset.json');
@@ -112,13 +124,16 @@ test('named v2 document survives edits and simulation reset; defaults clear meta
   await expect(page.locator('#toast')).toHaveText('Đã nhập preset hợp lệ.');
   await expect(page.locator('#particle-count')).toHaveValue('65536');
   await expect(page.locator('#strength')).toHaveValue('2.345');
+  await openStudioTab(page, 'sim');
   await page.locator('#strength').fill('3.123');
   await page.locator('#mode-attractor').click();
   await expect(page.locator('#strength')).toHaveValue('1.234');
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.123');
   await page.locator('#reset-preview').click();
   const exportDocument = async () => {
     const pending = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await pending;
     return JSON.parse(await readFile((await download.path())!, 'utf8')) as typeof document;
@@ -132,6 +147,7 @@ test('named v2 document survives edits and simulation reset; defaults clear meta
     .filter(c => c.type === 'applyConfig').map(c => c.config));
   expect(engineConfigs.every(config => !Object.hasOwn(config!, 'name'))).toBe(true);
 
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   const defaults = await exportDocument();
   expect(defaults).not.toHaveProperty('name');
@@ -154,6 +170,7 @@ test('rejected import retains document name; accepted import retains new name if
   };
   const exportedName = async () => {
     const pending = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await pending;
     return (JSON.parse(await readFile((await download.path())!, 'utf8')) as { name?: string }).name;
@@ -179,22 +196,24 @@ test('rejected import retains document name; accepted import retains new name if
   expect(await exportedName()).toBe('accepted name');
 });
 
-test('không có vi phạm WCAG tự động mức A/AA @a11y', async ({ page }) => {
-  await page.goto(fixturePage);
-  for (const phase of ['ready', 'fallback', 'unsupported', 'error']) {
+for (const phase of ['ready', 'fallback', 'unsupported', 'error']) {
+  test('không có vi phạm WCAG tự động mức A/AA · ' + phase + ' @a11y', async ({ page }) => {
+    await page.goto(fixturePage);
     await page.evaluate((phase) => {
       window.uiTest.setFailure(phase === 'error');
       window.uiTest.setStatus({ actual: phase === 'unsupported' ? 'unavailable'
         : phase === 'fallback' ? 'webgl2' : 'webgpu' });
     }, phase);
     await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', phase);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-
-    expect(results.violations, `Axe violations tại ${phase}`).toEqual([]);
-  }
-});
+    for (const tab of ['sim', 'visual', 'presets'] as const) {
+      await openStudioTab(page, tab);
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(results.violations, 'Axe violations · ' + phase + ' · ' + tab).toEqual([]);
+    }
+  });
+}
 
 test('tạo ảnh minh chứng desktop/mobile theo fixture @evidence', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
@@ -229,5 +248,86 @@ test('tạo ảnh minh chứng desktop/mobile theo fixture @evidence', async ({ 
       path: path.join(screenshotDir, evidence.file),
       animations: 'disabled',
     });
+  }
+});
+test('Studio shortcut guards, HUD recovery and fullscreen rejection', async ({ page }) => {
+  await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
+  const toggle = page.locator('#studio-inspector-toggle');
+  const speed = page.locator('#speed');
+  await speed.focus();
+  await page.keyboard.press('h');
+  await page.keyboard.press('2');
+  await expect(page.locator('#studio-hud')).toBeVisible();
+  await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
+  await speed.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.dispatchEvent('keydown', { key: 'h', isComposing: true, bubbles: true });
+  await expect(page.locator('#studio-hud')).toBeVisible();
+  await page.keyboard.press('2');
+  await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  const restore = page.locator('#studio-show-hud');
+  await expect(restore).toBeFocused();
+  await restore.click();
+  await expect(page.locator('#studio-hide-hud')).toBeFocused();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#lab-shell')!.requestFullscreen =
+      () => Promise.reject(new Error('Fullscreen denied'));
+  });
+  const theater = page.locator('#studio-theater');
+  await theater.click();
+  await expect(theater).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#lab-shell')).toHaveAttribute('data-theater', '');
+  await theater.click();
+  await expect(theater).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('compact Studio keeps controls and telemetry clear of feedback at narrow sizes', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(fixturePage);
+    await openStudioTab(page, 'presets');
+    await page.getByRole('button', { name: /Minimal Blueprint/ }).click();
+    await expect(page.locator('#toast')).toBeVisible();
+    const rectangles = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const { top, right, bottom, left } = document.querySelector(selector)!.getBoundingClientRect();
+        return { top, right, bottom, left };
+      };
+      return { toast: rect('#toast'), panel: rect('.settings'), telemetry: rect('.studio-telemetry'),
+        header: rect('.studio-header'), scrollWidth: document.documentElement.scrollWidth };
+    });
+    const separate = (a: typeof rectangles.toast, b: typeof rectangles.panel) =>
+      a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    expect(rectangles.scrollWidth).toBe(width);
+    expect(separate(rectangles.toast, rectangles.panel)).toBe(true);
+    expect(separate(rectangles.telemetry, rectangles.panel)).toBe(true);
+    expect(separate(rectangles.toast, rectangles.telemetry)).toBe(true);
+    expect(separate(rectangles.header, rectangles.telemetry)).toBe(true);
+    await page.locator('#export-preset').scrollIntoViewIfNeeded();
+    await expect(page.locator('#import-preset')).toBeInViewport();
+  }
+});
+
+test('compact Studio reserves space for a wrapped fallback header and feedback', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(fixturePage);
+  await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', requested: 'webgpu' }));
+  await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', 'fallback');
+  await openStudioTab(page, 'presets');
+  await page.getByRole('button', { name: /Minimal Blueprint/ }).click();
+  await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#runtime-notice')).toBeVisible();
+
+  const zones = await page.evaluate(() =>
+    ['.studio-header', '.studio-telemetry', '#runtime-notice', '#toast', '.settings', '.studio-dock']
+      .map(selector => {
+        const { top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+        return { selector, top, bottom };
+      }));
+  for (const [index, zone] of zones.slice(1).entries()) {
+    const previous = zones[index]!;
+    expect(zone.top, `${zone.selector} follows ${previous.selector}`).toBeGreaterThanOrEqual(previous.bottom);
   }
 });

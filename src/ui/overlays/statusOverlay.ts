@@ -8,19 +8,24 @@ const phaseLabels: Record<UiRuntimeState['phase'], string> = {
   unsupported: 'UNSUPPORTED', error: 'RENDERER ERROR',
 };
 
+function updateText(id: string, text: string): void {
+  const element = byId<HTMLElement>(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+
 export function renderRuntimeStatus(state: UiRuntimeState): void {
   const shell = byId<HTMLElement>('lab-shell');
-  shell.dataset.runtimePhase = state.phase;
-  byId<HTMLElement>('runtime-phase-label').textContent = phaseLabels[state.phase];
-  byId<HTMLElement>('actual-backend').textContent = state.backendLabel;
-  byId<HTMLElement>('backend-detail').textContent = state.backendDetail;
-  byId<HTMLElement>('runtime-fps').textContent = formatFps(state);
-  byId<HTMLElement>('runtime-fps-detail').textContent = state.fpsDetail;
-  byId<HTMLElement>('gpu-timing').textContent = formatGpuTiming(state);
-  byId<HTMLElement>('gpu-timing-detail').textContent = state.gpuTimingDetail;
+  if (shell.dataset.runtimePhase !== state.phase) shell.dataset.runtimePhase = state.phase;
+  updateText('runtime-phase-label', phaseLabels[state.phase]);
+  updateText('actual-backend', state.backendLabel);
+  updateText('backend-detail', state.backendDetail);
+  updateText('runtime-fps', formatFps(state));
+  updateText('runtime-fps-detail', state.fpsDetail);
+  updateText('gpu-timing', formatGpuTiming(state));
+  updateText('gpu-timing-detail', state.gpuTimingDetail);
 
   document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-runtime-control]').forEach(control => {
-    control.disabled = state.controlsDisabled;
+    if (control.disabled !== state.controlsDisabled) control.disabled = state.controlsDisabled;
   });
 
   const notice = byId<HTMLElement>('runtime-notice');
@@ -29,8 +34,9 @@ export function renderRuntimeStatus(state: UiRuntimeState): void {
     return;
   }
   notice.hidden = false;
-  notice.dataset.tone = state.notice.tone;
-  notice.setAttribute('role', state.notice.tone === 'error' ? 'alert' : 'status');
-  byId<HTMLElement>('runtime-notice-title').textContent = state.notice.title;
-  byId<HTMLElement>('runtime-notice-message').textContent = state.notice.message;
+  if (notice.dataset.tone !== state.notice.tone) notice.dataset.tone = state.notice.tone;
+  const role = state.notice.tone === 'error' ? 'alert' : 'status';
+  if (notice.getAttribute('role') !== role) notice.setAttribute('role', role);
+  updateText('runtime-notice-title', state.notice.title);
+  updateText('runtime-notice-message', state.notice.message);
 }

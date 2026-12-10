@@ -1,98 +1,145 @@
+import { rangeField, visualFields } from './controls/fields.ts';
+
+const icons = {
+  theater: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+  hud: '<path d="M3 5h18v14H3zM3 9h18M7 15h4"/>',
+  inspector: '<path d="M3 4h18v16H3zM14 4v16m3-12h1m-1 4h1"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3h.01"/>',
+} as const;
+
+function icon(name: keyof typeof icons): string {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${icons[name]}</svg>`;
+}
+
 export function createLabMarkup(): string {
   return `
-    <div class="lab-shell" id="lab-shell" data-runtime-phase="unsupported">
-      <aside class="rail" aria-label="Điều hướng">
-        <div class="rail-brand" title="GPU Particle Lab">P<span>•</span></div>
-        <div class="rail-icons">
-          <div class="rail-icon selected" title="Particle Lab" aria-label="Particle Lab">✦</div>
-          <div class="rail-icon" title="Tài liệu" aria-disabled="true">▤</div>
-          <div class="rail-icon" title="Thí nghiệm" aria-disabled="true">⌁</div>
-        </div>
-        <div class="rail-bottom"><span class="rail-avatar">04</span></div>
-      </aside>
-      <div class="workspace">
-        <header class="topbar">
-          <div class="breadcrumbs"><span>WORKSPACE</span><span class="slash">/</span><strong>GPU PARTICLE LAB</strong></div>
-          <div class="top-actions">
-            <span class="pill small"><span class="status-dot" aria-hidden="true"></span><span id="runtime-phase-label">UNSUPPORTED</span></span>
-            <span class="top-version">3D-WEB-05</span>
+    <main class="lab-shell" id="lab-shell" data-runtime-phase="unsupported">
+      <div class="studio-viewport">
+        <canvas id="preview-canvas" aria-label="Vùng hiển thị mô phỏng particle">Renderer chưa được kết nối.</canvas>
+      </div>
+      <div class="studio-hud" id="studio-hud">
+        <header class="studio-header">
+          <div class="studio-brand studio-surface">
+            <h1>GPU Particle Lab</h1>
+            <div class="studio-state"><span class="status-dot" aria-hidden="true"></span><span id="runtime-phase-label" role="status">UNSUPPORTED</span>
+              <strong id="actual-backend" aria-describedby="backend-detail">Không khả dụng</strong>
+              <span id="backend-detail" class="visually-hidden"></span>
+            </div>
+          </div>
+          <div class="studio-actions studio-surface" role="group" aria-label="Công cụ Studio">
+            <button id="studio-theater" type="button" aria-label="Toàn màn hình" title="Toàn màn hình (F)" aria-keyshortcuts="F" aria-pressed="false">${icon('theater')}<span class="toolbar-label">Toàn màn hình</span></button>
+            <button id="studio-hide-hud" type="button" aria-label="Ẩn HUD" title="Ẩn HUD (H)" aria-keyshortcuts="H">${icon('hud')}<span class="toolbar-label">Ẩn HUD</span></button>
+            <button id="studio-inspector-toggle" type="button" aria-label="Inspector" title="Inspector ([ / ])" aria-expanded="false" aria-controls="studio-inspector">${icon('inspector')}<span class="toolbar-label">Inspector</span></button>
+            <button id="studio-shortcuts" type="button" aria-label="Phím tắt" title="Phím tắt (?)" aria-haspopup="dialog">${icon('help')}</button>
           </div>
         </header>
-        <div class="workspace-body">
-          <main class="scene-column">
-            <div class="scene-heading">
-              <div><div class="eyebrow">INTERACTIVE PARTICLE SYSTEM</div><h1>Make motion <em>visible.</em></h1><p>Khám phá chuyển động của các hạt qua một giao diện trực quan.</p></div>
-              <span class="chapter">01 / LAB VIEW</span>
-            </div>
-            <section class="runtime-notice" id="runtime-notice" data-tone="info" role="status" aria-live="polite" hidden>
+
+        <div class="studio-dock studio-surface">
+          <span id="scene-mode" class="visually-hidden">ATTRACTOR FIELD</span>
+          <div class="mode-switch" role="group" aria-label="Simulation mode">
+            <button class="mode-btn active" id="mode-attractor" data-runtime-control type="button" aria-pressed="true" aria-keyshortcuts="1">Attractor</button>
+            <button class="mode-btn" id="mode-vortex" data-runtime-control type="button" aria-pressed="false" aria-keyshortcuts="2">Vortex</button>
+          </div>
+          <div class="playback" role="group" aria-label="Điều khiển mô phỏng">
+            <button id="toggle-preview" data-runtime-control type="button" aria-label="Tạm dừng xem trước" title="Phát / tạm dừng (Space)" aria-keyshortcuts="Space">Ⅱ</button>
+            <button id="reset-preview" data-runtime-control type="button" aria-label="Đặt lại mô phỏng" title="Đặt lại (R)" aria-keyshortcuts="R">Đặt lại</button>
+          </div>
+        </div>
+
+        <div class="studio-workspace">
+          <div class="studio-readouts">
+            <section class="runtime-notice studio-surface" id="runtime-notice" data-tone="info" role="status" hidden>
               <strong id="runtime-notice-title"></strong>
               <span id="runtime-notice-message"></span>
             </section>
-            <section class="scene-card" aria-label="Khu vực xem trước particle">
-              <div class="grid-layer" aria-hidden="true"></div>
-              <canvas id="preview-canvas" aria-label="Vùng hiển thị mô phỏng particle">Renderer chưa được kết nối.</canvas>
-              <div class="scene-upper"><span class="pill green">PARTICLE LAB</span><span class="render-tag">SIMULATION VIEW</span></div>
-              <div class="crosshair" aria-hidden="true">+</div>
-              <div class="scene-bottom">
-                <div><span class="scene-kicker">SIMULATION MODE</span><strong id="scene-mode">ATTRACTOR FIELD</strong></div>
-                <div class="playback">
-                  <button id="toggle-preview" data-runtime-control type="button" aria-label="Tạm dừng xem trước">Ⅱ</button>
-                  <button id="reset-preview" data-runtime-control type="button" aria-label="Khởi tạo lại xem trước">↻</button>
-                </div>
+
+            <section class="studio-telemetry studio-surface" aria-label="Số liệu mô phỏng">
+              <p class="telemetry-caption" title="Tối đa 60 lượt đọc trạng thái cách nhau 0,5 giây. Số liệu có thể lặp. Đồ thị có thang thích ứng.">Trạng thái · 30 giây<span class="visually-hidden">, tối đa 60 lượt đọc cách nhau 0,5 giây</span></p>
+              <div class="metric"><div><span>FPS</span><strong id="runtime-fps" aria-describedby="runtime-fps-detail">—</strong></div>
+                <svg viewBox="0 0 96 22" preserveAspectRatio="none" aria-hidden="true"><path id="fps-history"></path></svg>
+                <small id="runtime-fps-detail">Chưa có số liệu.</small>
+              </div>
+              <div class="metric"><div><span title="Thời gian tính toán GPU">GPU</span><strong id="gpu-timing" aria-describedby="gpu-timing-detail">Không khả dụng</strong></div>
+                <svg viewBox="0 0 96 22" preserveAspectRatio="none" aria-hidden="true"><path id="gpu-history"></path></svg>
+                <small id="gpu-timing-detail">Chờ tích hợp.</small>
               </div>
             </section>
-            <div class="scene-info" aria-live="polite">
-              <div class="info-card"><span>BACKEND THỰC TẾ</span><strong id="actual-backend">Không khả dụng</strong><small id="backend-detail">Renderer chưa được kết nối.</small></div>
-              <div class="info-card"><span>FPS</span><strong id="runtime-fps">—</strong><small id="runtime-fps-detail">Chưa có số liệu.</small></div>
-              <div class="info-card"><span>GPU TIMING</span><strong id="gpu-timing">Không khả dụng</strong><small id="gpu-timing-detail">Chờ tích hợp.</small></div>
+
+            <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
+          </div>
+
+          <aside id="studio-inspector" class="settings studio-surface" aria-label="Bảng điều khiển particle" hidden>
+            <div class="settings-head"><h2>Inspector</h2><button id="studio-inspector-close" type="button" aria-label="Đóng Inspector">×</button></div>
+            <div class="studio-tabs" role="tablist" aria-label="Inspector">
+              <button id="studio-tab-sim" type="button" role="tab" aria-selected="true" aria-controls="studio-panel-sim">Mô phỏng</button>
+              <button id="studio-tab-visual" type="button" role="tab" aria-selected="false" aria-controls="studio-panel-visual" tabindex="-1">Hình ảnh &amp; Camera</button>
+              <button id="studio-tab-presets" type="button" role="tab" aria-selected="false" aria-controls="studio-panel-presets" tabindex="-1">Preset</button>
             </div>
-            <div class="integration-hint">ⓘ Trạng thái và số đo lấy từ renderer được kết nối. Khi renderer chưa sẵn sàng, bạn vẫn có thể chuẩn bị preset.</div>
-          </main>
-          <aside class="settings" aria-label="Bảng điều khiển particle">
-            <div class="settings-head"><div><div class="eyebrow">EXPERIMENT SETTINGS</div><h2>Control panel</h2></div><span class="tool-icon" aria-hidden="true">⚙</span></div>
             <div class="panel-scroll">
-              <section class="control-section">
-                <div class="section-title"><span>01</span><h3>Simulation mode</h3></div>
-                <div class="mode-switch" role="group" aria-label="Simulation mode">
-                  <button class="mode-btn active" id="mode-attractor" data-runtime-control type="button" aria-pressed="true"><span aria-hidden="true">◎</span> Attractor</button>
-                  <button class="mode-btn" id="mode-vortex" data-runtime-control type="button" aria-pressed="false"><span aria-hidden="true">◉</span> Vortex</button>
-                </div>
-                <p class="field-hint" id="mode-description">Particle chuyển động theo quỹ đạo tiếp tuyến quanh tâm.</p>
-              </section>
-              <section class="control-section">
-                <div class="section-title"><span>02</span><h3>Particle properties</h3></div>
-                <label for="particle-count" class="field-label"><span>Particle count</span><output id="particle-count-value" for="particle-count">65.536</output></label>
-                <input id="particle-count" data-runtime-control type="range" min="1000" max="500000" step="1" value="65536"><div class="scale"><span>1K</span><span>500K</span></div>
-                <label for="speed" class="field-label"><span>Velocity / Speed</span><output id="speed-value" for="speed">1,2×</output></label>
-                <input id="speed" data-runtime-control type="range" min="0.1" max="3" step="0.001" value="1.2"><div class="scale"><span>0.1×</span><span>3.0×</span></div>
-                <label for="particle-size" class="field-label"><span>Particle size</span><output id="particle-size-value" for="particle-size">2,5</output></label>
-                <input id="particle-size" data-runtime-control type="range" min="1" max="8" step="0.001" value="2.5"><div class="scale"><span>1</span><span>8</span></div>
-                <label for="particle-color" class="field-label color-label"><span>Particle color</span><span class="color-row"><input id="particle-color" data-runtime-control type="color" value="#6ce6ff"><output id="particle-color-value" for="particle-color">#6CE6FF</output></span></label>
-              </section>
-              <section class="control-section">
-                <div class="section-title"><span>03</span><h3>Force controls</h3></div>
-                <label for="strength" class="field-label"><span id="strength-label">Attractor strength</span><output id="strength-value" for="strength">1,5</output></label>
-                <input id="strength" data-runtime-control type="range" min="0.2" max="4" step="0.001" value="1.5"><div class="scale"><span>0.2</span><span>4.0</span></div>
-              </section>
-              <section class="control-section">
-                <div class="section-title"><span>04</span><h3>Rendering preference</h3></div>
-                <label for="backend" class="field-label">Backend được yêu cầu</label>
-                <select id="backend"><option value="auto">Auto (ưu tiên WebGPU)</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select>
-                <button id="apply-backend" type="button" class="button secondary" disabled>Áp dụng backend</button>
-                <p class="field-hint">Chọn backend rồi nhấn Áp dụng. Renderer khởi tạo lại và giữ cấu hình; hạt bắt đầu lại từ trạng thái ban đầu.</p>
-              </section>
-              <section class="control-section preset-section">
-                <div class="section-title"><span>05</span><h3>Preset configuration</h3></div>
-                <div class="preset-actions"><button type="button" id="export-preset" class="button primary">↓ Export JSON</button><button type="button" id="import-preset" class="button secondary">↑ Import</button></div>
-                <input type="file" id="preset-file" accept=".json,application/json" hidden>
-                <button type="button" id="restore-defaults" class="link-button">↻ Khôi phục mặc định</button>
-              </section>
+              <div id="studio-panel-sim" role="tabpanel" aria-labelledby="studio-tab-sim">
+                <section class="control-section">
+                  <h3>Hệ hạt</h3>
+                  <p class="field-hint visually-hidden" id="mode-description"></p>
+                  ${rangeField('particle-count', 'Số hạt', {minimum: 1000, maximum: 500000, multipleOf: 1})}
+                  ${rangeField('speed', 'Tốc độ', {minimum: 0.1, maximum: 3, multipleOf: 0.001})}
+                  ${rangeField('particle-size', 'Kích thước hạt', {minimum: 1, maximum: 8, multipleOf: 0.001})}
+                  ${rangeField('strength', '<span id="strength-label">Attractor strength</span>', {minimum: 0.2, maximum: 4, multipleOf: 0.001})}
+                  <label for="particle-color" class="field-label color-label"><span>Màu hạt</span><span class="color-row"><input id="particle-color" data-runtime-control type="color" value="#6ce6ff"><output id="particle-color-value" for="particle-color"></output></span></label>
+                </section>
+                <section class="control-section">
+                  <h3>Backend đồ họa</h3>
+                  <label for="backend" class="field-label">Backend được yêu cầu</label>
+                  <select id="backend"><option value="auto">Auto (ưu tiên WebGPU)</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select>
+                  <button id="apply-backend" type="button" class="button secondary" disabled>Áp dụng backend</button>
+                  <p class="field-hint">Đổi backend giữ cấu hình và khởi tạo lại mô phỏng.</p>
+                </section>
+              </div>
+
+              <div id="studio-panel-visual" role="tabpanel" aria-labelledby="studio-tab-visual" hidden>
+                <section class="control-section">
+                  <h3>Kết xuất</h3>
+                  <label class="field-label color-label" for="background-color">Màu nền <input id="background-color" type="color"></label>
+                  <label class="field-label color-label" for="visual-particle-color">Màu hạt <input id="visual-particle-color" type="color"></label>
+                  ${rangeField('opacity', 'Độ đục', visualFields.opacity, false)}
+                  <label class="check-field"><input id="additive-blend" type="checkbox"> Cộng màu</label>
+                </section>
+                <section class="control-section">
+                  <h3>Camera</h3>
+                  <label class="check-field"><input id="camera-enabled" type="checkbox"> Bật điều khiển camera</label>
+                  <label class="check-field"><input id="camera-auto-rotate" type="checkbox"> Tự động xoay</label>
+                  ${rangeField('camera-distance', 'Khoảng cách camera', visualFields.distance, false)}
+                  <p class="field-hint">Góc máy đặt sẵn, hiệu ứng và xuất PNG đang chờ backend hỗ trợ.</p>
+                </section>
+              </div>
+
+              <div id="studio-panel-presets" role="tabpanel" aria-labelledby="studio-tab-presets" hidden>
+                <section class="control-section">
+                  <h3>Bộ preset mẫu</h3>
+                  <div id="gallery-list" class="gallery-list"></div>
+                </section>
+                <section class="control-section">
+                  <h3>Preset JSON</h3>
+                  <div class="preset-actions"><button type="button" id="export-preset" class="button primary">Xuất JSON</button><button type="button" id="import-preset" class="button secondary">Nhập JSON</button></div>
+                  <input type="file" id="preset-file" accept=".json,application/json" hidden>
+                  <button type="button" id="restore-defaults" class="button">Khôi phục mặc định</button>
+                </section>
+              </div>
             </div>
-            <div class="settings-foot"><span class="status-dot" aria-hidden="true"></span><span>LOCAL PREVIEW · TV4</span><span class="muted">v0.2</span></div>
           </aside>
         </div>
       </div>
-    </div>
-    <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
-  `;
+      <button id="studio-show-hud" class="studio-show-hud studio-surface" type="button" aria-keyshortcuts="H" hidden>${icon('hud')} Hiện HUD</button>
+      <dialog id="studio-help-dialog" aria-labelledby="studio-help-title">
+        <div class="settings-head"><h2 id="studio-help-title">Phím tắt Studio</h2><form method="dialog"><button aria-label="Đóng trợ giúp" autofocus>×</button></form></div>
+        <dl>
+          <dt><kbd>Space</kbd></dt><dd>Phát / tạm dừng</dd>
+          <dt><kbd>R</kbd></dt><dd>Khởi tạo lại</dd>
+          <dt><kbd>F</kbd></dt><dd>Toàn màn hình / Theater</dd>
+          <dt><kbd>H</kbd></dt><dd>Ẩn / hiện HUD</dd>
+          <dt><kbd>1</kbd> <kbd>2</kbd></dt><dd>Attractor / Vortex</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Mở Inspector / đổi tab</dd>
+          <dt><kbd>?</kbd></dt><dd>Trợ giúp</dd>
+        </dl>
+      </dialog>
+    </main>`;
 }

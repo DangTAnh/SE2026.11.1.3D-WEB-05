@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -19,8 +20,8 @@ async function drag(page: Page, at: { x: number; y: number }) {
   await page.mouse.up();
 }
 
-test('center crosshair drag reaches canvas and rotates the real camera', async ({ page }) => {
-  const center = await point(page, '.crosshair');
+test('viewport center drag reaches canvas and rotates the real camera', async ({ page }) => {
+  const center = await point(page, '#preview-canvas');
   expect(await hit(page, center)).toBe('preview-canvas');
   const before = await snapshot(page);
   await drag(page, center);
@@ -31,8 +32,8 @@ test('center crosshair drag reaches canvas and rotates the real camera', async (
   expect(await page.evaluate(() => window.orbitTest.events)).toContain('pointerdown:mouse');
 });
 
-test('wheel over crosshair reaches OrbitControls and changes camera distance', async ({ page }) => {
-  const center = await point(page, '.crosshair');
+test('wheel over the viewport center reaches OrbitControls and changes camera distance', async ({ page }) => {
+  const center = await point(page, '#preview-canvas');
   const before = await snapshot(page);
   await page.mouse.move(center.x, center.y);
   await page.mouse.wheel(0, 120);
@@ -41,7 +42,7 @@ test('wheel over crosshair reaches OrbitControls and changes camera distance', a
 });
 
 test('uncovered canvas still rotates the real camera', async ({ page }) => {
-  const center = await point(page, '.crosshair');
+  const center = await point(page, '#preview-canvas');
   const at = { x: center.x - 45, y: center.y - 50 };
   expect(await hit(page, at)).toBe('preview-canvas');
   const before = await snapshot(page);
@@ -49,12 +50,11 @@ test('uncovered canvas still rotates the real camera', async ({ page }) => {
   expect((await snapshot(page)).position).not.toEqual(before.position);
 });
 
-test('upper decoration, lower text and playback gap pass gestures through', async ({ page }) => {
+test('read-only heading, telemetry and playback gap pass gestures through', async ({ page }) => {
   const pause = await page.locator('#toggle-preview').boundingBox();
   const reset = await page.locator('#reset-preview').boundingBox();
   if (!pause || !reset) throw new Error('Missing playback buttons');
-  const points = [await point(page, '.scene-upper .pill'), await point(page, '.render-tag'),
-    await point(page, '#scene-mode'), { x: (pause.x + pause.width + reset.x) / 2, y: pause.y + pause.height / 2 }];
+  const points = [await point(page, '.studio-brand h1'), await point(page, '.studio-telemetry'), { x: (pause.x + pause.width + reset.x) / 2, y: pause.y + pause.height / 2 }];
   for (const at of points) {
     expect(await hit(page, at)).toBe('preview-canvas');
     const before = await snapshot(page);
@@ -94,17 +94,17 @@ test('playback click and Tab Enter Space remain isolated from camera gestures', 
 test('disabled real OrbitControls preserves camera while canvas still receives input', async ({ page }) => {
   await page.evaluate(() => window.orbitTest.setEnabled(false));
   const before = await snapshot(page);
-  const center = await point(page, '.crosshair');
+  const center = await point(page, '#preview-canvas');
   await drag(page, center);
   await page.mouse.wheel(0, 120);
   await expect.poll(() => page.evaluate(() => window.orbitTest.events.includes('wheel'))).toBe(true);
   expect(await snapshot(page)).toEqual(before);
 });
 
-test('mobile touch rotates at crosshair, preserves page scroll outside canvas and touch-action lifecycle', async ({ page, isMobile }) => {
+test('mobile touch rotates at viewport center, scrolls the Inspector independently and touch-action lifecycle', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Mobile-emulated CDP touch case; desktop mouse is covered separately.');
   const session = await page.context().newCDPSession(page);
-  const center = await point(page, '.crosshair');
+  const center = await point(page, '#preview-canvas');
   const before = await snapshot(page);
   const scrollBefore = await page.evaluate(() => scrollY);
   expect(await page.locator('#preview-canvas').evaluate(el => getComputedStyle(el).touchAction)).toBe('none');
@@ -116,13 +116,19 @@ test('mobile touch rotates at crosshair, preserves page scroll outside canvas an
   expect((await snapshot(page)).position).not.toEqual(before.position);
   expect(await page.evaluate(() => window.orbitTest.events)).toContain('pointerdown:touch');
   expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
-  const heading = await point(page, '.scene-heading');
-  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...heading, id: 2 }] });
+  await openStudioTab(page, 'sim');
+  const scroller = page.locator('.panel-scroll');
+  const bounds = (await scroller.boundingBox())!;
+  const scrollPoint = { x: bounds.x + bounds.width - 7, y: bounds.y + bounds.height - 16 };
+  const eventsBeforeScroll = await page.evaluate(() => window.orbitTest.events.length);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...scrollPoint, id: 2 }] });
   for (let i = 1; i <= 5; i++) await session.send('Input.dispatchTouchEvent', {
-    type: 'touchMove', touchPoints: [{ x: heading.x, y: heading.y - i * 20, id: 2 }],
+    type: 'touchMove', touchPoints: [{ x: scrollPoint.x, y: scrollPoint.y - i * 23, id: 2 }],
   });
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scrollBefore);
+  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(scrollBefore);
+  expect(await page.evaluate(() => window.orbitTest.events.length)).toBe(eventsBeforeScroll);
   await page.evaluate(() => window.orbitTest.dispose());
   expect(await page.locator('#preview-canvas').evaluate(el => el.style.touchAction)).toBe('');
   await session.detach();

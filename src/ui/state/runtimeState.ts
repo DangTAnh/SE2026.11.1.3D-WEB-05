@@ -77,7 +77,7 @@ export function createRendererRuntimeState(status?: RendererStatus, failed = fal
     backendDetail: fallback ? 'Renderer báo đang dùng WebGL2 thay cho WebGPU' : 'Backend do renderer báo cáo',
     fps,
     fpsDetail: !status.running ? 'Mô phỏng đang tạm dừng'
-      : fps === null ? 'Không có số đo hợp lệ' : 'Dữ liệu từ renderer',
+      : fps === null ? 'Không có số đo hợp lệ' : 'Chưa xác định độ mới',
     gpuTimeMs: gpuTimingAvailable ? status.gpuTimeMs : null,
     gpuTimingAvailable,
     gpuTimingDetail: !status.running ? 'Mô phỏng đang tạm dừng'
