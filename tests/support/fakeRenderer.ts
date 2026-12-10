@@ -6,12 +6,15 @@
  * arguments, not just the final status.
  */
 import type { ActualBackend, BackendPreference } from '../../src/core/types/backend.ts';
+import type { CameraPreset, VisualEffectsState } from '../../src/core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../../src/presets/preset.ts';
 import type { RendererPort, RendererStatus, RendererTarget } from '../../src/core/renderer/RendererPort.ts';
 
 export type RendererCall =
   | { readonly type: 'init'; readonly target: RendererTarget }
   | { readonly type: 'applyConfig'; readonly config: Readonly<LabConfig> }
+  | { readonly type: 'applyVisualEffects'; readonly fx: Readonly<VisualEffectsState> }
+  | { readonly type: 'setCameraPreset'; readonly preset: CameraPreset }
   | { readonly type: 'start' }
   | { readonly type: 'pause' }
   | { readonly type: 'reset' }
@@ -36,6 +39,8 @@ export class FakeRenderer implements RendererPort {
 
   #status: RendererStatus;
   #lastConfig: Readonly<LabConfig> | null = null;
+  #lastVisualEffects: Readonly<VisualEffectsState> | null = null;
+  #lastCameraPreset: CameraPreset | null = null;
   #disposed = false;
 
   constructor(options: FakeRendererOptions = {}) {
@@ -58,6 +63,14 @@ export class FakeRenderer implements RendererPort {
     return this.#lastConfig;
   }
 
+  get lastVisualEffects(): Readonly<VisualEffectsState> | null {
+    return this.#lastVisualEffects;
+  }
+
+  get lastCameraPreset(): CameraPreset | null {
+    return this.#lastCameraPreset;
+  }
+
   get disposed(): boolean {
     return this.#disposed;
   }
@@ -75,6 +88,17 @@ export class FakeRenderer implements RendererPort {
   applyConfig(config: Readonly<LabConfig>): void {
     this.calls.push({ type: 'applyConfig', config: cloneConfig(config) });
     this.#lastConfig = cloneConfig(config);
+  }
+
+  applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
+    const snapshot = { ...fx };
+    this.calls.push({ type: 'applyVisualEffects', fx: snapshot });
+    this.#lastVisualEffects = snapshot;
+  }
+
+  setCameraPreset(preset: CameraPreset): void {
+    this.calls.push({ type: 'setCameraPreset', preset });
+    this.#lastCameraPreset = preset;
   }
 
   start(): void {

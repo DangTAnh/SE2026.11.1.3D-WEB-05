@@ -5,6 +5,7 @@ import { cloneConfig, DEFAULT_CONFIG, type LabConfig } from '../../src/presets/p
 import { FakeRenderer } from '../support/fakeRenderer.ts';
 import type { ActualBackend } from '../../src/core/types/backend.ts';
 import type { RendererTarget } from '../../src/core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
 
 const target = { width: 800, height: 600, pixelRatio: 1 };
 const resource = (port: FakeRenderer): RendererCandidate => ({ port, commit: vi.fn(), discard: vi.fn() });
@@ -299,4 +300,65 @@ test('session snapshots nested constructor and apply inputs across reinitializat
   expect(ports[1]!.lastConfig?.modes.attractor.attractorRadius).toBe(8);
   expect(ports[0]!.calls.find(c => c.type === 'applyConfig')?.config).toEqual(DEFAULT_CONFIG);
   session.dispose();
+});
+
+test('visual effects and camera preset reach the active port and survive a backend switch before commit', async () => {
+  const old = new FakeRenderer({ actual: 'webgpu' });
+  const next = new FakeRenderer({ actual: 'webgl2' });
+  const { session, resources } = makeHarness([old, next]);
+  await session.init(target);
+
+  const fx = { ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true, colorMode: 'velocity' as const };
+  session.applyVisualEffects(fx);
+  session.setCameraPreset('top');
+  fx.bloomEnabled = false;
+
+  expect(old.lastVisualEffects).toMatchObject({ bloomEnabled: true, colorMode: 'velocity' });
+  expect(old.lastCameraPreset).toBe('top');
+  expect(old.lastVisualEffects).not.toBe(fx);
+
+  const order: string[] = [];
+  const apply = next.applyVisualEffects.bind(next);
+  next.applyVisualEffects = (value) => { order.push('applyVisualEffects'); apply(value); };
+  resources[1]!.commit = () => { order.push('commit'); };
+
+  await session.reinitialize();
+
+  expect(order).toEqual(['applyVisualEffects', 'commit']);
+  expect(next.lastVisualEffects).toMatchObject({ bloomEnabled: true, colorMode: 'velocity' });
+  expect(next.lastCameraPreset).toBe('top');
+  session.dispose();
+});
+
+test('a rejected view-state forward keeps the previously accepted state for the next backend', async () => {
+  const first = new FakeRenderer({ actual: 'webgpu' });
+  const next = new FakeRenderer({ actual: 'webgl2' });
+  const { session } = makeHarness([first, next]);
+  await session.init(target);
+  session.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true });
+  session.setCameraPreset('top');
+
+  first.applyVisualEffects = () => { throw new Error('rejected effects'); };
+  first.setCameraPreset = () => { throw new Error('rejected preset'); };
+  expect(() => session.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, trailsEnabled: true }))
+    .toThrow('rejected effects');
+  expect(() => session.setCameraPreset('side')).toThrow('rejected preset');
+
+  await session.reinitialize();
+
+  expect(next.lastVisualEffects).toMatchObject({ bloomEnabled: true, trailsEnabled: false });
+  expect(next.lastCameraPreset).toBe('top');
+  session.dispose();
+});
+
+test('a disposed session stops forwarding view state', async () => {
+  const port = new FakeRenderer({ actual: 'webgl2' });
+  const { session } = makeHarness([port]);
+  await session.init(target);
+  session.dispose();
+
+  session.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, trailsEnabled: true });
+  session.setCameraPreset('closeup');
+
+  expect(port.calls.some(c => c.type === 'applyVisualEffects' || c.type === 'setCameraPreset')).toBe(false);
 });
