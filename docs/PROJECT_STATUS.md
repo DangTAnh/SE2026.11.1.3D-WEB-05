@@ -1,5 +1,28 @@
 # PROJECT STATUS — 3D-WEB-05
 
+## 11/12/2026 — Issue #136 / TV2 shared TSL particle material
+
+- Source: [`src/simulations/shared/particleMaterial.ts`](../src/simulations/shared/particleMaterial.ts)
+  replaces the adapter's built-in points material with one TSL tree: radial glow,
+  live `colorMode` uniform (`solid`/`velocity`/`age`, no recompile) and a
+  lifecycle alpha envelope. `rendererAdapter.ts` applies the colour mode through
+  `applyVisualEffects`; bloom/trails remain #137 scope.
+- Local verification on `feat/136-particle-material` at the final working tree:
+  425 unit/integration PASS, both typechecks PASS, production build PASS.
+- Real-WebGL2 Chromium (SwiftShader) count-rebuild suite: 7 PASS / 2 WebGPU
+  capability SKIP, including the paused 65536-style rebuild and production-UI
+  preset import cases. The adapter cases read the rendered attribute back and
+  sample canvas pixels, so this is display evidence, not CPU-only proof.
+- Mobile `renderer-adapter` + `ui-port` suites: 10/10 PASS when run alone on this
+  host. The full `npm run test:e2e` run recorded 136 PASS / 25 capability SKIP
+  with one mobile `renderer-adapter` case failing only while tearing down a
+  1 FPS software-WebGL2 page (test body reached READY/WebGL2); the same case
+  passes in isolation. That is a slow-host teardown artifact, recorded rather
+  than hidden, and no timeout or assertion was changed.
+- Hardware WebGPU: `NOT_RUN`. This host exposes no WebGPU adapter; the WebGPU
+  E2E cases record a capability skip. Physical-GPU acceptance remains open and
+  is not implied by the WebGL2 evidence above.
+
 ## 25/11/2026 — Release review follow-up after #114/#115
 
 - Normally merge `dev@2b306ad` into the published Issue #59 documentation branch
