@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_GPU_MEASUREMENT_AGE_MS } from '../../src/core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
 import { ThreeRendererAdapter } from '../../src/simulations/rendererAdapter.ts';
 import type { Scene, PerspectiveCamera } from 'three/webgpu';
 import type { ParticleBuffers } from '../../src/simulations/shared/particleBuffers.ts';
+import type { ParticleMaterial } from '../../src/simulations/shared/particleMaterial.ts';
 import { DEFAULT_CONFIG, cloneConfig } from '../../src/presets/preset.ts';
 
 const harness = vi.hoisted(() => ({
@@ -772,10 +774,10 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     expect(buffers.uniforms.strength.value).toBe(3);
     expect(buffers.uniforms.radius.value).toBe(27);
     expect(buffers.uniforms.damping.value).toBe(0.91);
-    const material = (harness.scene!.children[0] as import('three').Sprite).material as unknown as import('three/webgpu').PointsNodeMaterial;
-    expect(material.color.getHexString()).toBe('123456');
-    expect(material.size).toBe(7);
-    expect(material.opacity).toBe(0.4);
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    expect(material.uniforms.baseColor.value.getHexString()).toBe('123456');
+    expect(material.uniforms.particleSize.value).toBe(7);
+    expect(material.uniforms.opacity.value).toBe(0.4);
     expect(material.transparent).toBe(true);
     expect(material.blending).toBe(1); // Three NormalBlending
     expect((harness.scene!.background as import('three').Color).getHexString()).toBe('234567');
@@ -906,7 +908,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
     const frame = harness.instances[0]!.animationLoopValues.at(-1) as (time: number) => void;
     frame(1000);
-    const material = (harness.scene!.children[0] as import('three').Sprite).material;
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
     const version = material.version;
     const controls = harness.controls[0]!;
     controls.target.set(10, 3, 2);
@@ -918,7 +920,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     adapter.applyConfig(next);
     expect(material.blending).toBe(2); // Three AdditiveBlending
     expect(material.transparent).toBe(true);
-    expect(material.opacity).toBe(0.7);
+    expect(material.uniforms.opacity.value).toBe(0.7);
     expect(material.version).toBeGreaterThan(version);
     expect(controls).toMatchObject({ enabled: false, autoRotate: false });
     expect(controls.target.toArray()).toEqual([10, 3, 2]);
@@ -929,6 +931,33 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     adapter.dispose();
     adapter.dispose();
     expect(controls.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('applies the particle colour mode live and keeps it across a count rebuild', async () => {
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
+    const frame = harness.instances[0]!.animationLoopValues.at(-1) as (time: number) => void;
+    frame(1000);
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    const dispose = vi.spyOn(material, 'dispose');
+    expect(material.uniforms.colorMode.value).toBe(0);
+
+    adapter.applyVisualEffects?.({ ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true, colorMode: 'velocity' });
+    expect(material.uniforms.colorMode.value).toBe(1);
+
+    adapter.applyVisualEffects?.({ ...DEFAULT_VISUAL_EFFECTS, colorMode: 'age' });
+    expect(material.uniforms.colorMode.value).toBe(2);
+
+    const next = cloneConfig(config);
+    next.simulation.particleCount = 2000;
+    adapter.applyConfig(next);
+    const rebuilt = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    expect(rebuilt).not.toBe(material);
+    expect(rebuilt.uniforms.colorMode.value).toBe(2);
+    expect(dispose).toHaveBeenCalledOnce();
+    adapter.dispose();
   });
 
   it('recovers with the latest nested config and disposes the old controls before replacing them', async () => {

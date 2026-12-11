@@ -1,20 +1,20 @@
 import {
-  AdditiveBlending,
-  NormalBlending,
   Color,
   PerspectiveCamera,
   Sprite,
   Scene,
   Vector3,
 } from 'three/webgpu';
-import { PointsNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { WebGPURenderer } from 'three/webgpu';
 import type { ActualBackend } from '../core/types/backend.ts';
 import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererPort, type RendererStatus, type RendererTarget } from '../core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS, type ColorMode, type VisualEffectsState } from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAttractorKernel } from './shared/attractorKernel.ts';
 import { createVortexKernel } from './shared/vortexKernel.ts';
 import { createParticleBuffers, type ParticleBuffers } from './shared/particleBuffers.ts';
+import { createParticleMaterial, type ParticleMaterial } from './shared/particleMaterial.ts';
 import { BackendUnavailableError, startBackend, type InitializedBackend } from './backend/fallback.ts';
 import { resolveFreshComputeTime } from './backend/gpuTiming.ts';
 
@@ -64,9 +64,10 @@ export class ThreeRendererAdapter implements RendererPort {
   #camera: PerspectiveCamera | null = null;
   #controls: OrbitControls | null = null;
   #controlsRoot: EventTarget | null = null;
-  #material: PointsNodeMaterial | null = null;
+  #material: ParticleMaterial | null = null;
   #points: Sprite | null = null;
   #buffers: ParticleBuffers | null = null;
+  #colorMode: ColorMode = DEFAULT_VISUAL_EFFECTS.colorMode;
   #computeKernel: ComputeKernel | null = null;
   /** Kernels built for the current `#buffers`, one per mode, released with them. */
   #modeKernels: ModeKernels = new Map();
@@ -493,6 +494,16 @@ export class ThreeRendererAdapter implements RendererPort {
       this.#selectComputeKernel();
     }
   }
+  /**
+   * Applies the TV2 slice of the view state: the particle colour mode. Bloom and
+   * trails belong to the post-processing integration (#137) and are ignored here
+   * rather than throwing, as the port contract allows.
+   */
+  applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
+    this.#colorMode = fx.colorMode;
+    this.#material?.setColorMode(fx.colorMode);
+  }
+
   start(): void {
     if (this.#disposed) return;
     if (this.#runtimeRecoveryInFlight) {
@@ -581,19 +592,12 @@ export class ThreeRendererAdapter implements RendererPort {
     if (!this.#renderer || !scene) throw new Error('Renderer scene is not initialized.');
 
     let buffers: ParticleBuffers | null = null;
-    let material: PointsNodeMaterial | null = null;
+    let material: ParticleMaterial | null = null;
     let points: Sprite | null = null;
     let computeKernel: ComputeKernel | null = null;
     try {
       buffers = createParticleBuffers(count);
-      material = new PointsNodeMaterial({
-        color: config.rendering.particleColor,
-        size: config.simulation.particleSize,
-        opacity: config.rendering.opacity,
-        transparent: config.rendering.opacity < 1 || config.rendering.additiveBlend,
-        blending: config.rendering.additiveBlend ? AdditiveBlending : NormalBlending,
-        positionNode: buffers.positions.toAttribute(),
-      });
+      material = createParticleMaterial(buffers, config, this.#colorMode);
       points = new Sprite(material);
       points.count = count;
       computeKernel = config.mode === 'attractor'
@@ -698,19 +702,7 @@ export class ThreeRendererAdapter implements RendererPort {
   #updateAppearance(config: Readonly<LabConfig>, distanceChanged: boolean): void {
     const { rendering, camera, simulation } = config;
     if (this.#scene) this.#scene.background = new Color(rendering.backgroundColor);
-    const material = this.#material;
-    if (material) {
-      material.color.set(rendering.particleColor);
-      material.size = simulation.particleSize;
-      material.opacity = rendering.opacity;
-      const transparent = rendering.opacity < 1 || rendering.additiveBlend;
-      const blending = rendering.additiveBlend ? AdditiveBlending : NormalBlending;
-      if (material.transparent !== transparent || material.blending !== blending) {
-        material.transparent = transparent;
-        material.blending = blending;
-        material.needsUpdate = true;
-      }
-    }
+    this.#material?.applyConfig(config);
     const controls = this.#controls;
     const view = this.#camera;
     if (!controls || !view) return;
@@ -737,7 +729,7 @@ export class ThreeRendererAdapter implements RendererPort {
     }
   }
 
-  #disposePipeline(material: PointsNodeMaterial | null, buffers: ParticleBuffers | null, kernels: ModeKernels): void {
+  #disposePipeline(material: ParticleMaterial | null, buffers: ParticleBuffers | null, kernels: ModeKernels): void {
     // Compute nodes first: their dispose releases renderer pipelines/programs
     // that still reference the attributes disposed below.
     for (const kernel of kernels.values()) kernel.dispose();
