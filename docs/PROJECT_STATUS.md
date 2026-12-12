@@ -22,6 +22,15 @@
 - Hardware WebGPU: `NOT_RUN`. This host exposes no WebGPU adapter; the WebGPU
   E2E cases record a capability skip. Physical-GPU acceptance remains open and
   is not implied by the WebGL2 evidence above.
+- First PR CI run was cancelled by the 30-minute job limit after the two
+  production-UI rebuild cases timed out; a paused-frame probe showed the first
+  fragment-stage version cost ~25% extra per frame at 65536 particles on software
+  WebGL2 (`1.18–1.27 s` vs `0.90–0.97 s` baseline). `4d0d641` resolves shade and
+  lifecycle alpha once per instance as vertex-stage varyings, restoring baseline
+  frame time and the `1.6m`/`1.8m` rebuild cases without changing any test. CI
+  [`48972162584`](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/48972162584)
+  at `4d0d641` passes: typechecks, 425 unit/integration tests, E2E and build.
+  WebGPU hardware remains `NOT_RUN`; merge still needs a human approval.
 
 ## 25/11/2026 — Release review follow-up after #114/#115
 
