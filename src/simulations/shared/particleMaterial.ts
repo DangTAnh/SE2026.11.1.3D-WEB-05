@@ -128,11 +128,16 @@ export function createParticleMaterial(
     vec3(1, 0.55, 0.24),
     smoothstep(0.5, 1, lifeT),
   );
-  const shade = select(
+  // Per-particle shading and lifecycle alpha are constant across a sprite quad,
+  // so both are resolved once per instance in the vertex stage. The fragment
+  // stage only shapes the radial glow, which keeps software WebGL2 fill-bound
+  // frames at the flat-colour baseline cost.
+  const shade = varying(select(
     uniforms.colorMode.lessThan(0.5),
     baseColor,
     select(uniforms.colorMode.lessThan(1.5), velocityColor, ageColor),
-  );
+  ), 'vParticleShade');
+  const alive = varying(envelope, 'vParticleAlive');
   const color = mix(shade, vec3(1.35), core.mul(0.7));
 
   const additiveBlend = config.rendering.additiveBlend;
@@ -146,9 +151,7 @@ export function createParticleMaterial(
   }) as ParticleMaterial;
   material.name = 'Particle Material';
   material.colorNode = color;
-  // Alpha is the soft halo masked by the lifecycle envelope and opacity, so the
-  // quad never renders as a hard square pixel.
-  material.opacityNode = halo.mul(envelope).mul(uniforms.opacity);
+  material.opacityNode = halo.mul(alive).mul(uniforms.opacity);
 
   Object.assign(material, {
     uniforms,
