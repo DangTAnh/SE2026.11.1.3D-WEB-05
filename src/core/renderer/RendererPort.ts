@@ -15,6 +15,8 @@ import type { CameraPreset, VisualEffectsState } from '../types/visual.ts';
 
 /** GPU timing older than this is stale and must not be reported as available. */
 export const MAX_GPU_MEASUREMENT_AGE_MS = 2_000;
+/** FPS expires after four nominal 500 ms reporting windows. */
+export const MAX_FPS_MEASUREMENT_AGE_MS = 2_000;
 
 export interface RendererTarget {
   width: number;
@@ -38,6 +40,14 @@ export interface RendererStatus {
   gpuTimingAvailable: boolean;
   measurementAgeMs: number | null;
   fps: number | null;
+  /**
+   * Monotonic age in milliseconds of the last valid FPS sample, independent
+   * of GPU timing `measurementAgeMs`. The sample is timestamped after CPU-side
+   * frame submission returns, without waiting for GPU frame completion.
+   * `null` means there is no valid FPS sample. An omitted or `undefined` age
+   * means freshness is unknown, and the UI does not display FPS as live.
+   */
+  fpsAgeMs?: number | null;
   gpuTimeMs: number | null;
 }
 
