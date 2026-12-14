@@ -9,7 +9,8 @@
   --ui-success: #75d8a8;
   --ui-warning: #f3cc80;
   --ui-danger: #f5a2af;
-  --ui-focus-width: 2px;
+  /* Chromium rounds outlines down to device pixels at fractional display scales. */
+  --ui-focus-width: 3px;
   --ui-focus-offset: 2px;
   --ui-focus: var(--ui-focus-width) solid #80d8fc;
   --ui-focus-clearance: calc(var(--ui-focus-width) + var(--ui-focus-offset) + 1px);
