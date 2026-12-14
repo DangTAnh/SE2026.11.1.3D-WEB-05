@@ -3,6 +3,8 @@ import type { LabConfig } from '../presets/preset.ts';
 import type { RendererPort } from '../core/renderer/RendererPort.ts';
 import type { BackendSwitchResult } from '../composition/backendSwitch.ts';
 import { bindLabControls, renderLabControls } from './controls/controlBindings.ts';
+import { bindStudio } from './controls/studio.ts';
+import { createSparkline } from './overlays/sparkline.ts';
 import { byId } from './dom.ts';
 import { createToastController } from './notifications.ts';
 import { renderRuntimeStatus } from './overlays/statusOverlay.ts';
@@ -47,31 +49,59 @@ export function mountLabUI(
   if (resizeObserver) resizeObserver.observe(canvasHost);
 
   const toast = createToastController();
+  const disposeStudio = bindStudio();
+  const fpsHistory = createSparkline(byId<SVGPathElement>('fps-history'), 5);
+  const gpuHistory = createSparkline(byId<SVGPathElement>('gpu-history'), 0.1);
+  const clearHistory = (): void => {
+    fpsHistory.clear();
+    gpuHistory.clear();
+  };
+  let previousCanvas = canvas;
+  let previousBackend: ReturnType<RendererPort['getStatus']>['actual'] | undefined;
   let backendRequest = 0;
 
-  const refreshStatus = (): void => {
+  const refreshStatus = (sample = false): void => {
     if (disposed) return;
     if (options.isInitializing?.()) {
+      clearHistory();
       renderRuntimeStatus(createInitializingRuntimeState());
       return;
     }
     if (!configApplied) {
+      clearHistory();
       renderRuntimeStatus(createRendererRuntimeState(undefined, true));
       return;
     }
     try {
       const status = rendererPort?.getStatus();
-      renderRuntimeStatus(createRendererRuntimeState(status));
+      const state = createRendererRuntimeState(status);
+      renderRuntimeStatus(state);
+      const currentCanvas = root.querySelector<HTMLCanvasElement>('#preview-canvas');
+      if (currentCanvas && currentCanvas !== previousCanvas) {
+        clearHistory();
+        previousCanvas = currentCanvas;
+      }
+      if (previousBackend !== state.actualBackend || !status?.running || state.controlsDisabled) clearHistory();
+      previousBackend = state.actualBackend;
+      if (sample && status?.running && !state.controlsDisabled) {
+        fpsHistory.sample(state.fps);
+        gpuHistory.sample(state.gpuTimeMs);
+      }
       const running = status?.running ?? false;
       const toggle = byId<HTMLButtonElement>('toggle-preview');
-      toggle.textContent = running ? 'Ⅱ' : '▶';
-      toggle.setAttribute('aria-label', running ? 'Tạm dừng xem trước' : 'Tiếp tục xem trước');
+      const playIcon = running ? 'Ⅱ' : '▶';
+      if (toggle.textContent !== playIcon) {
+        toggle.textContent = playIcon;
+        toggle.setAttribute('aria-label', running ? 'Tạm dừng xem trước' : 'Tiếp tục xem trước');
+      }
     } catch {
+      clearHistory();
       renderRuntimeStatus(createRendererRuntimeState(undefined, true));
     }
   };
 
   const resetSimulation = (): void => {
+    clearHistory();
     try { rendererPort?.reset(); }
     catch { throw new Error('Không thể khởi tạo lại mô phỏng. Vui lòng thử lại.'); }
   };
@@ -86,6 +116,7 @@ export function mountLabUI(
       throw new Error('Không thể áp dụng cấu hình. Cấu hình trước vẫn được giữ trong UI.');
     }
     configApplied = true;
+    if (shouldReset || countChanged) clearHistory();
     config = cloneConfig(next);
     if (metadata) presetName = metadata.name;
     renderLabControls(config);
@@ -149,12 +180,14 @@ export function mountLabUI(
     renderRuntimeStatus(createRendererRuntimeState(undefined, true));
   }
 
-  const statusTimer = window.setInterval(refreshStatus, 500);
+  const statusTimer = window.setInterval(() => refreshStatus(true), 500);
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     window.clearInterval(statusTimer);
     disposeControls();
+    disposeStudio();
+    clearHistory();
     toast.dispose();
     resizeObserver?.disconnect();
   };

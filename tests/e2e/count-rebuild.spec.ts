@@ -1,3 +1,4 @@
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 /**
  * #103 — a particle-count rebuild must present initialized particles, also
  * while the preview is paused.
@@ -39,8 +40,7 @@ function collectProblems(page: Page): string[] {
  * labels and buttons near the edges of the preview. It detects spatial
  * collapse; it is not a particle counter.
  */
-async function visibleExtent(page: Page, target: Locator): Promise<{ width: number; height: number }> {
-  const png = await target.screenshot();
+async function measureVisibleExtent(page: Page, png: Buffer): Promise<{ width: number; height: number }> {
   return page.evaluate(async (base64) => {
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -74,6 +74,34 @@ async function visibleExtent(page: Page, target: Locator): Promise<{ width: numb
   }, png.toString('base64'));
 }
 
+async function visibleExtent(page: Page, target: Locator): Promise<{ width: number; height: number }> {
+  return measureVisibleExtent(page, await target.screenshot());
+}
+
+async function studioVisibleExtent(page: Page, canvas: Locator): Promise<{ width: number; height: number }> {
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw new Error('Expected the full-bleed canvas to be visible.');
+  // The Studio canvas is already in the viewport. Capture its compositor pixels
+  // directly so a software-GL frame backlog cannot stall locator scroll/stability.
+  const session = await page.context().newCDPSession(page);
+  const mask = await page.addStyleTag({ content: `
+    #lab-shell > :not(.studio-viewport),
+    .studio-viewport > :not(canvas#preview-canvas) { display: none !important; }
+  ` });
+  try {
+    const { data } = await session.send('Page.captureScreenshot', {
+      format: 'png',
+      fromSurface: true,
+      captureBeyondViewport: false,
+      clip: { ...bounds, scale: 1 },
+    });
+    return await measureVisibleExtent(page, Buffer.from(data, 'base64'));
+  } finally {
+    try { await mask.evaluate(style => style.parentNode?.removeChild(style)); }
+    finally { await session.detach(); }
+  }
+}
+
 function expectInitialized(summary: PositionSummary, count: number): void {
   expect(summary.count).toBe(count);
   expect(summary.drawCount).toBe(count);
@@ -102,6 +130,38 @@ const CASES: RebuildCase[] = [
   { backend: 'webgpu', mode: 'attractor', from: 1000, to: 2000 },
   { backend: 'webgpu', mode: 'vortex', from: 3000, to: 1000 },
 ];
+
+test('Studio pixel oracle rejects an empty canvas and a collapsed cloud under HUD pixels', async ({ page }) => {
+  await page.goto('/tests/e2e/fixtures/renderer-port.html');
+  const canvas = page.locator('#preview-canvas');
+  await canvas.evaluate((node: HTMLCanvasElement) => {
+    node.width = 600;
+    node.height = 400;
+    const ctx = node.getContext('2d')!;
+    ctx.fillStyle = '#091017';
+    ctx.fillRect(0, 0, node.width, node.height);
+    const overlay = document.createElement('div');
+    Object.assign(overlay.style, {
+      position: 'absolute', top: '35%', left: '35%', width: '30%', height: '30%',
+      backgroundColor: '#fff',
+    });
+    document.querySelector('#studio-hud')!.append(overlay);
+  });
+  const contaminated = await visibleExtent(page, canvas);
+  expect(contaminated.width).toBeGreaterThan(100);
+  expect(contaminated.height).toBeGreaterThan(100);
+  expect(await studioVisibleExtent(page, canvas)).toEqual({ width: 0, height: 0 });
+
+  await canvas.evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(300, 200, 3, 3);
+  });
+  const collapsed = await studioVisibleExtent(page, canvas);
+  expect(collapsed.width).toBeGreaterThan(0);
+  expect(collapsed.width).toBeLessThan(100);
+  expect(collapsed.height).toBeLessThan(100);
+});
 
 test.describe('count rebuild with the real adapter (#103)', () => {
   test.skip(({ isMobile }) => isMobile, 'GPU readback runs once on desktop Chromium');
@@ -175,6 +235,7 @@ test.describe('count rebuild through the production UI (#103)', () => {
   test.skip(({ isMobile }) => isMobile, 'Visible rebuild regression runs once on desktop Chromium');
 
   async function openPausedWebGL2(page: Page): Promise<void> {
+    await fitSoftwareRuntimeViewport(page, false);
     await page.goto('/?webgl=1');
     const webgl2 = await page.locator('#preview-canvas').evaluate((element: HTMLCanvasElement) => (
       document.createElement('canvas').getContext('webgl2') !== null && element instanceof HTMLCanvasElement
@@ -191,13 +252,15 @@ test.describe('count rebuild through the production UI (#103)', () => {
     const problems = collectProblems(page);
     await openPausedWebGL2(page);
     const canvas = page.locator('#preview-canvas');
-    const before = await visibleExtent(page, canvas);
+    const before = await studioVisibleExtent(page, canvas);
 
+    await openStudioTab(page, 'sim');
     await page.locator('#particle-count').fill('1000');
     await page.locator('#particle-count').press('Tab');
     await expect(page.locator('#particle-count-value')).toContainText('1.000');
+    await page.locator('#studio-inspector-toggle').click();
     await page.waitForTimeout(500);
-    const after = await visibleExtent(page, canvas);
+    const after = await studioVisibleExtent(page, canvas);
 
     await expect(page.locator('#actual-backend')).toHaveText('WebGL2');
     await expect(page.locator('#runtime-phase-label')).toHaveText('READY');
@@ -214,11 +277,12 @@ test.describe('count rebuild through the production UI (#103)', () => {
     const problems = collectProblems(page);
     await openPausedWebGL2(page);
     const canvas = page.locator('#preview-canvas');
-    const before = await visibleExtent(page, canvas);
+    const before = await studioVisibleExtent(page, canvas);
 
     // Round-trip the app's own export so only count and mode change and the
     // backend preference stays as-is (applyConfig path, no re-init).
     const downloadPromise = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const download = await downloadPromise;
     const exported = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
@@ -229,8 +293,9 @@ test.describe('count rebuild through the production UI (#103)', () => {
     });
     await expect(page.locator('#particle-count-value')).toContainText('2.000');
     await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#studio-inspector-toggle').click();
     await page.waitForTimeout(500);
-    const after = await visibleExtent(page, canvas);
+    const after = await studioVisibleExtent(page, canvas);
 
     await expect(page.locator('#actual-backend')).toHaveText('WebGL2');
     await expect(page.locator('#runtime-phase-label')).toHaveText('READY');
