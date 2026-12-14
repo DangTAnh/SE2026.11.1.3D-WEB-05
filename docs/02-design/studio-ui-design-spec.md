@@ -48,7 +48,9 @@ the full keyboard focus outline.
 F toggles fullscreen with a viewport-only theater fallback when the browser
 rejects the request. Space/R/1/2 activate the matching enabled action.
 Brackets open the Inspector or cycle tabs. Escape closes the Inspector when
-focus is inside it. Shortcuts bypass interactive controls and IME composition.
+focus is inside it. Shortcuts bypass form fields and IME composition. The
+shortcut dialog can disable the page shortcuts, and the browser saves that
+preference when storage is available. Buttons and tab navigation still work.
 Preset selection shares the validated import commit path, supersedes pending
 file reads and preserves file-input reselection and optional document names.
 

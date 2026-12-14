@@ -1,5 +1,7 @@
 import { byId } from '../dom.ts';
 
+const shortcutsPreference = 'particle-lab:studio-shortcuts';
+
 const shortcutActions: Readonly<Record<string, string>> = {
   ' ': 'toggle-preview',
   r: 'reset-preview',
@@ -20,6 +22,9 @@ export function bindStudio(): () => void {
   const theater = byId<HTMLButtonElement>('studio-theater');
   const help = byId<HTMLDialogElement>('studio-help-dialog');
   const shortcuts = byId<HTMLButtonElement>('studio-shortcuts');
+  const shortcutsEnabled = byId<HTMLInputElement>('studio-shortcuts-enabled');
+  try { shortcutsEnabled.checked = localStorage.getItem(shortcutsPreference) !== 'off'; }
+  catch { /* Storage may be blocked by the browser. Use the checkbox for this session. */ }
   const tabs = [...drawer.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
   let index = 0;
   let theaterPending = false;
@@ -73,6 +78,10 @@ export function bindStudio(): () => void {
   hideHud.addEventListener('click', () => setHud(false), { signal });
   shortcuts.addEventListener('click', () => { if (!help.open) help.showModal(); }, { signal });
   help.addEventListener('close', () => shortcuts.focus(), { signal });
+  shortcutsEnabled.addEventListener('change', () => {
+    try { localStorage.setItem(shortcutsPreference, shortcutsEnabled.checked ? 'on' : 'off'); }
+    catch { /* The preference still applies until this page is closed. */ }
+  }, { signal });
 
   document.addEventListener('fullscreenchange', syncTheater, { signal });
   theater.addEventListener('click', async () => {
@@ -96,7 +105,7 @@ export function bindStudio(): () => void {
   }, { signal });
 
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229
+    if (!shortcutsEnabled.checked || event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229
       || event.ctrlKey || event.metaKey || event.altKey || help.open) return;
     const key = event.key.toLowerCase();
     const target = event.target;

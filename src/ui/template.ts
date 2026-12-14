@@ -131,6 +131,7 @@ export function createLabMarkup(): string {
       <button id="studio-show-hud" class="studio-show-hud studio-surface" type="button" aria-keyshortcuts="H" hidden>${icon('hud')} Hiện HUD</button>
       <dialog id="studio-help-dialog" aria-labelledby="studio-help-title">
         <div class="settings-head"><h2 id="studio-help-title">Phím tắt Studio</h2><form method="dialog"><button aria-label="Đóng trợ giúp" autofocus>×</button></form></div>
+        <label class="studio-shortcut-setting"><input id="studio-shortcuts-enabled" type="checkbox" checked> Bật phím tắt Studio</label>
         <dl>
           <dt><kbd>Space</kbd></dt><dd>Phát / tạm dừng</dd>
           <dt><kbd>R</kbd></dt><dd>Khởi tạo lại</dd>

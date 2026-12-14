@@ -250,6 +250,30 @@ test('tạo ảnh minh chứng desktop/mobile theo fixture @evidence', async ({ 
     });
   }
 });
+test('Studio shortcuts can be disabled across reloads while buttons remain usable', async ({ page }) => {
+  await page.goto('/tests/e2e/fixtures/renderer-port.html');
+  const help = page.getByRole('button', { name: 'Phím tắt', exact: true });
+  const enabled = page.getByRole('checkbox', { name: 'Bật phím tắt Studio' });
+  await help.click();
+  await expect(enabled).toBeChecked();
+  await enabled.uncheck();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeFocused();
+  await page.reload();
+  await page.keyboard.press('h');
+  await page.keyboard.press('2');
+  await expect(page.locator('#studio-hud')).toBeVisible();
+  await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#mode-vortex').click();
+  await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
+  await help.click();
+  await expect(enabled).not.toBeChecked();
+  await enabled.check();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('1');
+  await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('Studio shortcut guards, HUD recovery and fullscreen rejection', async ({ page }) => {
   await page.goto(fixturePage);
   await openStudioTab(page, 'sim');
