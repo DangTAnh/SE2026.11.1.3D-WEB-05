@@ -146,7 +146,9 @@ export function createParticleMaterial(
     sizeNode: vec2(uniforms.particleSize),
     sizeAttenuation: true,
     transparent: true,
-    depthWrite: !additiveBlend,
+    // The radial mask and lifecycle fade make these instanced quads translucent.
+    // A fading foreground quad must not block particles behind it.
+    depthWrite: false,
     blending: additiveBlend ? AdditiveBlending : NormalBlending,
   }) as ParticleMaterial;
   material.name = 'Particle Material';
@@ -170,10 +172,8 @@ export function createParticleMaterial(
       uniforms.opacity.value = next.rendering.opacity;
       uniforms.particleSize.value = next.simulation.particleSize;
       const blending = next.rendering.additiveBlend ? AdditiveBlending : NormalBlending;
-      const depthWrite = !next.rendering.additiveBlend;
-      if (material.blending !== blending || material.depthWrite !== depthWrite) {
+      if (material.blending !== blending) {
         material.blending = blending;
-        material.depthWrite = depthWrite;
         material.needsUpdate = true;
       }
     },

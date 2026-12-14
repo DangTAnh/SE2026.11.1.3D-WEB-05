@@ -27,7 +27,8 @@ describe('shared TSL particle material', () => {
     // Radial alpha is required for the glow; the quad must never be opaque.
     expect(material.transparent).toBe(true);
     expect(material.blending).toBe(NormalBlending);
-    expect(material.depthWrite).toBe(true);
+    expect(material.depthTest).toBe(true);
+    expect(material.depthWrite).toBe(false);
 
     expect(material.uniforms.colorMode.value).toBe(COLOR_MODE_INDEX.solid);
     expect(material.uniforms.baseColor.value.getHexString()).toBe('6ce6ff');
