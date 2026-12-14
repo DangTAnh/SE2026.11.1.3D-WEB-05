@@ -10,7 +10,8 @@
 import { WebGPURenderer, type Scene, type Sprite, type PointsNodeMaterial, type BufferAttribute } from 'three/webgpu';
 import { ThreeRendererAdapter } from '../../../src/simulations/rendererAdapter.ts';
 import { DEFAULT_CONFIG, cloneConfig, type LabConfig } from '../../../src/presets/preset.ts';
-import type { RendererStatus } from '../../../src/core/renderer/RendererPort.ts';
+import type { RendererPort, RendererStatus } from '../../../src/core/renderer/RendererPort.ts';
+import type { VisualEffectsState } from '../../../src/core/types/visual.ts';
 
 export interface PositionSummary {
   /** Element count of the rendered attribute (vec3 entries). */
@@ -30,6 +31,8 @@ export interface PositionSummary {
 export interface RebuildHarness {
   init(config: Partial<{ count: number; mode: LabConfig['mode']; backend: LabConfig['backendPreference'] }>): Promise<RendererStatus>;
   apply(patch: Partial<{ count: number; mode: LabConfig['mode'] }>): void;
+  applyVisualEffects(effects: VisualEffectsState): void;
+  signalWebGpuLoss(): void;
   start(): void;
   pause(): void;
   frames(n: number): Promise<number>;
@@ -145,6 +148,16 @@ window.rebuild = {
       meanRadius: radiusSum / attribute.count,
       absSum,
     };
+  },
+  applyVisualEffects(effects) {
+    const port: RendererPort | null = adapter;
+    if (!port?.applyVisualEffects) throw new Error('Studio effects are not implemented by this adapter.');
+    port.applyVisualEffects(effects);
+  },
+  signalWebGpuLoss() {
+    if (!lastRenderer || adapter?.getStatus().actual !== 'webgpu') throw new Error('No rendered WebGPU frame.');
+    // Three ignores device.destroy() by design. Inject only the loss notification.
+    lastRenderer.onDeviceLost({ api: 'WebGPU', message: 'Studio test loss', reason: null, originalEvent: null });
   },
   status() {
     if (!adapter) throw new Error('Adapter is not initialized.');
