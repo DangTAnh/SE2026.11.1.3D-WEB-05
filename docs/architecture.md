@@ -168,6 +168,8 @@ environment.
 ```ts
 init(target: RendererTarget): Promise<ActualBackend>
 applyConfig(config: Readonly<LabConfig>): void
+applyVisualEffects?(fx: Readonly<VisualEffectsState>): void
+setCameraPreset?(preset: CameraPreset): void
 start() / pause() / reset()
 getStatus(): RendererStatus
 dispose(): void
@@ -192,6 +194,22 @@ When a real backend is added, `ThreeRendererAdapter` will be **one** class with 
 backend flag (`forceWebGL`), not two classes: `three/webgpu` selects the backend
 at construction and exposes `renderer.backend.isWebGPUBackend`. Two classes
 would duplicate the same TSL material tree.
+
+**Visual effects and camera presets (Issue #135).**
+`src/core/types/visual.ts` is the leaf contract for runtime view state:
+`ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS` and `CameraPreset`.
+It imports nothing and the preset domain must not import it. These values are
+view state, not simulation config: they never enter `LabConfig`, the Preset v2
+schema or `configHash`, and preset documents do not persist them.
+
+`RendererPort` gains two optional methods, `applyVisualEffects?` and
+`setCameraPreset?`. Optional means existing ports, fakes and adapters compile
+unchanged, and a backend that cannot render an effect ignores that field instead
+of throwing. `RendererSession` forwards both calls to the active port, caches
+the latest values, and re-applies them to a replacement candidate right after
+`applyConfig` and before `commit()`, so a backend switch (#54) keeps the user's
+view state. Adapter-side runtime recovery (#52) re-applies the state it already
+holds. Capability reporting and PNG capture are not part of this contract.
 
 ### 4.1 Who owns each contract
 
@@ -226,6 +244,7 @@ composition/lifecycle change requires TV1/TV3 review before merge.
 | `RendererPort`, `RendererStatus` | `src/core/renderer/RendererPort.ts` | TV1 | UI, perf, both renderers | TV1 |
 | `ActualBackend`, `BackendPreference` | `src/core/types/backend.ts` | TV1 | renderer, perf, UI | TV1 |
 | `LabConfig`, `SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig` | `src/core/types/config.ts` | TV1 | UI, renderer, presets, future server | TV1 |
+| `ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS`, `CameraPreset` | `src/core/types/visual.ts` | TV1 | UI, renderer, session | TV1 |
 | Preset JSON v2 | `src/presets/preset.ts` | TV4 | UI, future server | TV4 |
 | `PerformanceSnapshot`, `configHash` | `src/core/types/measurement.ts`, `src/core/measurement/configHash.ts` | TV1 | TV5, ingestion | TV1 |
 
