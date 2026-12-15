@@ -45,6 +45,8 @@ export const COLOR_MODE_INDEX: Readonly<Record<ColorMode, number>> = Object.free
 /** Fade-in ends and fade-out starts at this fraction of `lifetime`. */
 const FADE_IN_END = 0.08;
 const FADE_OUT_START = 0.85;
+/** Fragments within one 8-bit alpha step of clear must not occlude the cloud. */
+const ALPHA_CUTOFF = 1 / 255;
 /**
  * Spawned particles start at this fraction of full intensity instead of zero.
  * The initial position buffer is rendered while the preview is paused (and the
@@ -146,9 +148,10 @@ export function createParticleMaterial(
     sizeNode: vec2(uniforms.particleSize),
     sizeAttenuation: true,
     transparent: true,
-    // The radial mask and lifecycle fade make these instanced quads translucent.
-    // A fading foreground quad must not block particles behind it.
-    depthWrite: false,
+    alphaTest: ALPHA_CUTOFF,
+    // The cutoff rejects nearly clear fragments before depth writes. Keep
+    // depth rejection for normal blending to bound overdraw in dense clouds.
+    depthWrite: !additiveBlend,
     blending: additiveBlend ? AdditiveBlending : NormalBlending,
   }) as ParticleMaterial;
   material.name = 'Particle Material';
@@ -172,8 +175,10 @@ export function createParticleMaterial(
       uniforms.opacity.value = next.rendering.opacity;
       uniforms.particleSize.value = next.simulation.particleSize;
       const blending = next.rendering.additiveBlend ? AdditiveBlending : NormalBlending;
-      if (material.blending !== blending) {
+      const depthWrite = !next.rendering.additiveBlend;
+      if (material.blending !== blending || material.depthWrite !== depthWrite) {
         material.blending = blending;
+        material.depthWrite = depthWrite;
         material.needsUpdate = true;
       }
     },

@@ -28,7 +28,8 @@ describe('shared TSL particle material', () => {
     expect(material.transparent).toBe(true);
     expect(material.blending).toBe(NormalBlending);
     expect(material.depthTest).toBe(true);
-    expect(material.depthWrite).toBe(false);
+    expect(material.depthWrite).toBe(true);
+    expect(material.alphaTest).toBe(1 / 255);
 
     expect(material.uniforms.colorMode.value).toBe(COLOR_MODE_INDEX.solid);
     expect(material.uniforms.baseColor.value.getHexString()).toBe('6ce6ff');
@@ -63,6 +64,12 @@ describe('shared TSL particle material', () => {
     const updatedVersion = material.version;
     material.applyConfig(next);
     expect(material.version).toBe(updatedVersion);
+
+    next.rendering.additiveBlend = false;
+    material.applyConfig(next);
+    expect(material.blending).toBe(NormalBlending);
+    expect(material.depthWrite).toBe(true);
+    expect(material.alphaTest).toBe(1 / 255);
   });
 
   it('switches colour modes through a uniform without rebuilding the material', () => {
