@@ -11,6 +11,7 @@ import { WebGPURenderer, type Scene, type Sprite, type PointsNodeMaterial, type 
 import { ThreeRendererAdapter } from '../../../src/simulations/rendererAdapter.ts';
 import { DEFAULT_CONFIG, cloneConfig, type LabConfig } from '../../../src/presets/preset.ts';
 import type { RendererStatus } from '../../../src/core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS, type ColorMode } from '../../../src/core/types/visual.ts';
 
 export interface PositionSummary {
   /** Element count of the rendered attribute (vec3 entries). */
@@ -30,6 +31,7 @@ export interface PositionSummary {
 export interface RebuildHarness {
   init(config: Partial<{ count: number; mode: LabConfig['mode']; backend: LabConfig['backendPreference'] }>): Promise<RendererStatus>;
   apply(patch: Partial<{ count: number; mode: LabConfig['mode'] }>): void;
+  setColorMode(mode: ColorMode): void;
   start(): void;
   pause(): void;
   frames(n: number): Promise<number>;
@@ -107,6 +109,11 @@ window.rebuild = {
     config = next;
     presentation = renderCalls + 1;
     adapter.applyConfig(next);
+  },
+  setColorMode(mode) {
+    if (!adapter) throw new Error('Adapter is not initialized.');
+    presentation = renderCalls + 1;
+    adapter.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, colorMode: mode });
   },
   start() { adapter?.start(); },
   pause() { adapter?.pause(); },

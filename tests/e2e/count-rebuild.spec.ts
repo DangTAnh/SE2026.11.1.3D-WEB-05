@@ -103,6 +103,36 @@ const CASES: RebuildCase[] = [
   { backend: 'webgpu', mode: 'vortex', from: 3000, to: 1000 },
 ];
 
+for (const backend of ['webgl2', 'webgpu'] as const) {
+  test('changing color redraws a paused cloud on ' + backend, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'The fixed-size renderer fixture runs on desktop');
+    const problems = collectProblems(page);
+    await page.goto(FIXTURE);
+    const status = await page.evaluate(backend => window.rebuild.init({ backend, count: 3000 }), backend);
+    try {
+      test.skip(status.actual !== backend, backend + ' is unavailable in this browser');
+      const canvas = page.locator('#host canvas');
+      await page.evaluate(() => window.rebuild.presented());
+      expect((await visibleExtent(page, canvas)).width).toBeGreaterThan(100);
+      const solid = await canvas.screenshot();
+      const positions = await page.evaluate(() => window.rebuild.readPositions());
+
+      await page.evaluate(async () => {
+        window.rebuild.setColorMode('age');
+        await window.rebuild.presented();
+      });
+      expect((await canvas.screenshot()).equals(solid)).toBe(false);
+      expect(await page.evaluate(() => window.rebuild.readPositions())).toEqual(positions);
+      expect(await page.evaluate(() => window.rebuild.status())).toMatchObject({
+        actual: backend, running: false, gpuTimingAvailable: false, gpuTimeMs: null,
+      });
+      expect(problems).toEqual([]);
+    } finally {
+      await page.evaluate(() => window.rebuild.dispose());
+    }
+  });
+}
+
 test.describe('count rebuild with the real adapter (#103)', () => {
   test.skip(({ isMobile }) => isMobile, 'GPU readback runs once on desktop Chromium');
 

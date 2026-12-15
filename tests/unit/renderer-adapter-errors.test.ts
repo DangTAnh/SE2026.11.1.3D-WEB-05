@@ -928,10 +928,16 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     expect(renderer.renders).toBe(firstRender + 6);
     expect(harness.computeLog.filter(e => e.kind === 'compute')).toHaveLength(computes + 2);
 
-    adapter.start();
+    adapter.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, colorMode: 'age' });
     frame(1144);
     frame(1160);
-    expect(renderer.renders).toBe(firstRender + 8);
+    expect(renderer.renders).toBe(firstRender + 7);
+    expect(harness.computeLog.filter(e => e.kind === 'compute')).toHaveLength(computes + 2);
+
+    adapter.start();
+    frame(1176);
+    frame(1192);
+    expect(renderer.renders).toBe(firstRender + 9);
     adapter.dispose();
   });
 

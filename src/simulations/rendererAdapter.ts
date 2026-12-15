@@ -505,6 +505,7 @@ export class ThreeRendererAdapter implements RendererPort {
   applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
     this.#colorMode = fx.colorMode;
     this.#material?.setColorMode(fx.colorMode);
+    this.#invalidateRender();
   }
 
   start(): void {
