@@ -23,14 +23,14 @@ function item(
 
 export const SHOWCASE_PRESETS: readonly Showcase[] = [
   item('Solar Vortex', 'Dòng xoáy nhanh, lõi cam', 'vortex',
-    {particleCount: 30000, spawnRadius: 15, speed: 1.85, particleSize: 1.4, lifetime: 8},
-    {backgroundColor: '#170e0d', particleColor: '#ff9a51', opacity: .76, additiveBlend: true}, 49),
+    {particleCount: 30000, spawnRadius: 15, speed: 1.85, particleSize: 1.2, lifetime: 8},
+    {backgroundColor: '#170e0d', particleColor: '#ff9a51', opacity: .35, additiveBlend: true}, 49),
   item('Cyber Nebula', 'Đám hạt rộng, chuyển động chậm', 'vortex',
     {particleCount: 48000, spawnRadius: 27, speed: .45, particleSize: 2.1, lifetime: 12},
     {backgroundColor: '#101026', particleColor: '#b99bff', opacity: .32, additiveBlend: true}, 84),
   item('Supernova Core', 'Lõi nén, vòng đời ngắn', 'attractor',
-    {particleCount: 12000, spawnRadius: 5, speed: 2.3, particleSize: 2.6, lifetime: 1.6},
-    {backgroundColor: '#150c14', particleColor: '#ffc2a2', opacity: .55, additiveBlend: true}, 25),
+    {particleCount: 12000, spawnRadius: 5, speed: 2.3, particleSize: 1.2, lifetime: 1.6},
+    {backgroundColor: '#150c14', particleColor: '#ffc2a2', opacity: .1, additiveBlend: true}, 25),
   item('Deep Abyss', 'Trường sâu, hạt xanh mảnh', 'attractor',
     {particleCount: 24000, spawnRadius: 20, speed: .7, particleSize: 1.1, lifetime: 14},
     {backgroundColor: '#050d17', particleColor: '#4ad3ac', opacity: .58, additiveBlend: false}, 68),
