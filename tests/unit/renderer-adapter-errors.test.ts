@@ -185,6 +185,7 @@ vi.mock('three/webgpu', async () => {
       return Promise.resolve(resolved(harness.timestampValue));
     }
     render(scene: Scene, camera: PerspectiveCamera): void {
+      if (harness.scenario === 'render-error') throw new Error('render failed');
       harness.scene = scene; harness.camera = camera; this.info.frame += 1;
       this.record.renders += 1;
     }
@@ -699,6 +700,69 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     },
   );
 
+  it('ages completed FPS samples and waits for new frames after pause, reset, replacement and dispose', async () => {
+    const clock = vi.spyOn(performance, 'now');
+    let now = 1000;
+    clock.mockImplementation(() => now);
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    const target = { width: 640, height: 480, pixelRatio: 1 };
+    const empty = { fps: null, fpsAgeMs: null, gpuTimeMs: null };
+    const renderWindow = () => {
+      const frame = harness.instances.at(-1)!.animationLoopCallback!;
+      frame(now);
+      now += 500;
+      frame(now);
+    };
+    try {
+      await adapter.init(target);
+      adapter.start();
+      expect(adapter.getStatus()).toMatchObject(empty);
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0, measurementAgeMs: null });
+      now += 2001;
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 2001, running: true, measurementAgeMs: null });
+      const record = harness.instances.at(-1)!;
+      harness.scenario = 'render-error';
+      expect(() => record.animationLoopCallback!(now)).toThrow('render failed');
+      harness.scenario = '';
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 2001 });
+      adapter.pause();
+      const beforePause = record.renders;
+      renderWindow();
+      expect(record.renders).toBe(beforePause + 1);
+      harness.controls.at(-1)!.dispatchEvent(new Event('change'));
+      renderWindow();
+      expect(record.renders).toBe(beforePause + 2);
+      expect(adapter.getStatus()).toMatchObject(empty);
+      adapter.start();
+      expect(adapter.getStatus()).toMatchObject(empty);
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
+      const larger = cloneConfig(config);
+      larger.simulation.particleCount = 2000;
+      adapter.applyConfig(larger);
+      expect(adapter.getStatus()).toMatchObject(empty);
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
+      adapter.reset();
+      expect(adapter.getStatus()).toMatchObject(empty);
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
+      await adapter.init(target);
+      expect(adapter.getStatus()).toMatchObject({ ...empty, running: false });
+      adapter.start();
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
+      adapter.dispose();
+      expect(adapter.getStatus()).toMatchObject({ ...empty, running: false });
+    } finally {
+      adapter.dispose();
+      clock.mockRestore();
+    }
+  });
+
   it('clears stale FPS and keeps GPU timing unavailable during and after failed recovery', async () => {
     harness.timestampSupported = true;
     harness.deferWebGLInit = true;
@@ -713,6 +777,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
       gpuTimingAvailable: true,
       gpuTimeMs: 4,
       fps: expect.any(Number),
+      fpsAgeMs: expect.any(Number),
     }));
 
     harness.instances[0]!.triggerDeviceLost();
@@ -722,6 +787,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
       gpuTimingAvailable: false,
       gpuTimeMs: null,
       fps: null,
+      fpsAgeMs: null,
     });
 
     harness.rejectWebGLInit?.(new Error('WebGL2 recovery failed'));
@@ -730,6 +796,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
       gpuTimingAvailable: false,
       gpuTimeMs: null,
       fps: null,
+      fpsAgeMs: null,
     });
     adapter.dispose();
   });
