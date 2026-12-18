@@ -36,6 +36,7 @@ Related documents: [`ui-requirements.md`](01-requirements/ui-requirements.md),
 | Renderer adapter (one, backend-flagged) | #12 and #13 source merged through #39/#40; Issue #52 adds one runtime WebGPU-to-WebGL2 recovery attempt; real GPU loss acceptance remains pending | `src/simulations/rendererAdapter.ts` |
 | Composition root | Implemented; initializes the adapter before mounting the port-consuming UI | [`src/main.ts`](../src/main.ts), [`src/composition.ts`](../src/composition.ts) |
 | Simulation: CPU reference + shared TSL buffers/kernels | Source merged in #21/#35; WebGL2 readback parity passed (#50, SwiftShader), WebGPU adapter NOT_RUN | `src/simulations/simulation.ts`, `src/simulations/shared/` |
+| Shared particle material (Issue #136) | One TSL material tree for both backends: radial glow, live `colorMode` uniforms, lifecycle envelope. WebGL2 Chromium shader/render PASS; hardware WebGPU NOT_RUN | [`src/simulations/shared/particleMaterial.ts`](../src/simulations/shared/particleMaterial.ts) |
 | Perf collector | RendererPort frame sampler implemented; warm-up and cadence are configured by caller | [`src/perf/collector.ts`](../src/perf/collector.ts) |
 | Server, auth, persistence | **Out of scope for this repo** | — |
 
