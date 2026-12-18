@@ -6,7 +6,7 @@
  * arguments, not just the final status.
  */
 import type { ActualBackend, BackendPreference } from '../../src/core/types/backend.ts';
-import type { CameraPreset, VisualEffectsState } from '../../src/core/types/visual.ts';
+import type { CameraPreset, FrameCapture, VisualCapabilities, VisualEffectsState } from '../../src/core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../../src/presets/preset.ts';
 import type { RendererPort, RendererStatus, RendererTarget } from '../../src/core/renderer/RendererPort.ts';
 
@@ -15,6 +15,8 @@ export type RendererCall =
   | { readonly type: 'applyConfig'; readonly config: Readonly<LabConfig> }
   | { readonly type: 'applyVisualEffects'; readonly fx: Readonly<VisualEffectsState> }
   | { readonly type: 'setCameraPreset'; readonly preset: CameraPreset }
+  | { readonly type: 'getVisualCapabilities' }
+  | { readonly type: 'capturePng' }
   | { readonly type: 'start' }
   | { readonly type: 'pause' }
   | { readonly type: 'reset' }
@@ -32,10 +34,17 @@ export interface FakeRendererOptions {
   readonly measurementAgeMs?: number | null;
   readonly fps?: number | null;
   readonly gpuTimeMs?: number | null;
+  /** Advertises `getVisualCapabilities` only when provided, like an adapter that omits it. */
+  readonly visualCapabilities?: VisualCapabilities;
+  /** Advertises `capturePng` only when true. */
+  readonly pngCapture?: boolean;
 }
 
 export class FakeRenderer implements RendererPort {
   readonly calls: RendererCall[] = [];
+  /** Present only when the options advertise the capability, so the session fallback is testable. */
+  getVisualCapabilities?: () => VisualCapabilities;
+  capturePng?: () => Promise<FrameCapture>;
 
   #status: RendererStatus;
   #lastConfig: Readonly<LabConfig> | null = null;
@@ -57,6 +66,19 @@ export class FakeRenderer implements RendererPort {
       fps: options.fps ?? null,
       gpuTimeMs: options.gpuTimeMs ?? null,
     };
+    if (options.visualCapabilities) {
+      const capabilities = options.visualCapabilities;
+      this.getVisualCapabilities = () => {
+        this.calls.push({ type: 'getVisualCapabilities' });
+        return capabilities;
+      };
+    }
+    if (options.pngCapture) {
+      this.capturePng = () => {
+        this.calls.push({ type: 'capturePng' });
+        return Promise.resolve({ bytes: new Uint8Array([137, 80, 78, 71]), width: 1, height: 1 });
+      };
+    }
   }
 
   get lastConfig(): Readonly<LabConfig> | null {
