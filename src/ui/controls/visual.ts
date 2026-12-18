@@ -183,13 +183,15 @@ export function bindVisualControls(
       const frame = await port.capturePng();
       if (captureToken !== token || readCanvas() !== originCanvas) return;
       const url = URL.createObjectURL(pngBlob(frame));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'particle-studio.png';
       try {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'particle-studio.png';
+        document.body.append(link);
         link.click();
       } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       notify('Đã xuất PNG.', 'info');
     } catch (error) {
