@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_GPU_MEASUREMENT_AGE_MS } from '../../src/core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
 import { ThreeRendererAdapter } from '../../src/simulations/rendererAdapter.ts';
 import type { Scene, PerspectiveCamera } from 'three/webgpu';
 import type { ParticleBuffers } from '../../src/simulations/shared/particleBuffers.ts';
+import type { ParticleMaterial } from '../../src/simulations/shared/particleMaterial.ts';
 import { DEFAULT_CONFIG, cloneConfig } from '../../src/presets/preset.ts';
 
 const harness = vi.hoisted(() => ({
@@ -10,7 +12,7 @@ const harness = vi.hoisted(() => ({
   buffers: [] as ParticleBuffers[],
   scene: null as Scene | null,
   camera: null as PerspectiveCamera | null,
-  controls: [] as Array<{ enabled: boolean; autoRotate: boolean; target: import('three').Vector3; update: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+  controls: [] as Array<EventTarget & { enabled: boolean; autoRotate: boolean; target: import('three').Vector3; update: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
   error: null as Error | null,
   deferNextCompute: false,
   deferTimestamps: false,
@@ -35,19 +37,23 @@ const harness = vi.hoisted(() => ({
     resolveCompute: (() => void) | null;
     resolveTimestamp: ((durationMs: number) => void) | null;
     timestampResolveCalls: number;
+    renders: number;
     triggerDeviceLost: () => void;
   }>,
 }));
 
 vi.mock('three/addons/controls/OrbitControls.js', async () => {
   const { Vector3 } = await import('three/webgpu');
-  class OrbitControls {
+  class OrbitControls extends EventTarget {
     enabled = true;
     autoRotate = false;
     target = new Vector3();
     update = vi.fn();
     dispose = vi.fn();
-    constructor() { harness.controls.push(this); }
+    constructor() {
+      super();
+      harness.controls.push(this);
+    }
   }
   return { OrbitControls };
 });
@@ -89,6 +95,7 @@ vi.mock('three/webgpu', async () => {
         resolveCompute: null,
         resolveTimestamp: null,
         timestampResolveCalls: 0,
+        renders: 0,
         triggerDeviceLost: () => this.onDeviceLost({ api: 'WebGPU', message: 'Device removed', reason: 'unknown', originalEvent: null }),
       };
       harness.instances.push(this.record);
@@ -178,7 +185,9 @@ vi.mock('three/webgpu', async () => {
       return Promise.resolve(resolved(harness.timestampValue));
     }
     render(scene: Scene, camera: PerspectiveCamera): void {
+      if (harness.scenario === 'render-error') throw new Error('render failed');
       harness.scene = scene; harness.camera = camera; this.info.frame += 1;
+      this.record.renders += 1;
     }
     dispose(): void { this.record.disposed = true; }
   }
@@ -714,10 +723,26 @@ describe('ThreeRendererAdapter initialization error classification', () => {
       expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0, measurementAgeMs: null });
       now += 2001;
       expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 2001, running: true, measurementAgeMs: null });
+      const record = harness.instances.at(-1)!;
+      harness.scenario = 'render-error';
+      expect(() => record.animationLoopCallback!(now)).toThrow('render failed');
+      harness.scenario = '';
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 2001 });
       adapter.pause();
+      const beforePause = record.renders;
       renderWindow();
+      expect(record.renders).toBe(beforePause + 1);
+      harness.controls.at(-1)!.dispatchEvent(new Event('change'));
+      renderWindow();
+      expect(record.renders).toBe(beforePause + 2);
       expect(adapter.getStatus()).toMatchObject(empty);
       adapter.start();
+      expect(adapter.getStatus()).toMatchObject(empty);
+      renderWindow();
+      expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
+      const larger = cloneConfig(config);
+      larger.simulation.particleCount = 2000;
+      adapter.applyConfig(larger);
       expect(adapter.getStatus()).toMatchObject(empty);
       renderWindow();
       expect(adapter.getStatus()).toMatchObject({ fps: 2, fpsAgeMs: 0 });
@@ -822,10 +847,10 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     expect(buffers.uniforms.strength.value).toBe(3);
     expect(buffers.uniforms.radius.value).toBe(27);
     expect(buffers.uniforms.damping.value).toBe(0.91);
-    const material = (harness.scene!.children[0] as import('three').Sprite).material as unknown as import('three/webgpu').PointsNodeMaterial;
-    expect(material.color.getHexString()).toBe('123456');
-    expect(material.size).toBe(7);
-    expect(material.opacity).toBe(0.4);
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    expect(material.uniforms.baseColor.value.getHexString()).toBe('123456');
+    expect(material.uniforms.particleSize.value).toBe(7);
+    expect(material.uniforms.opacity.value).toBe(0.4);
     expect(material.transparent).toBe(true);
     expect(material.blending).toBe(1); // Three NormalBlending
     expect((harness.scene!.background as import('three').Color).getHexString()).toBe('234567');
@@ -932,6 +957,57 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     adapter.dispose();
   });
 
+  it('renders quiet paused frames on demand while continuing to update orbit controls', async () => {
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    const target = { width: 640, height: 480, pixelRatio: 1 };
+    await adapter.init(target);
+    const renderer = harness.instances[0]!;
+    const controls = harness.controls[0]!;
+    const frame = renderer.animationLoopCallback!;
+    frame(1000);
+    const firstRender = renderer.renders;
+    const computes = harness.computeLog.length;
+    frame(1016);
+    expect(renderer.renders).toBe(firstRender);
+    expect(harness.computeLog).toHaveLength(computes);
+
+    controls.dispatchEvent(new Event('change'));
+    frame(1032);
+    controls.update.mockImplementationOnce(() => controls.dispatchEvent(new Event('change')));
+    frame(1048);
+    frame(1064);
+    expect(renderer.renders).toBe(firstRender + 2);
+
+    const resized = { ...target, width: 800 };
+    adapter.resize(resized);
+    frame(1080);
+    const next = cloneConfig(config);
+    next.rendering.opacity = 0.5;
+    adapter.applyConfig(next);
+    frame(1096);
+    adapter.reset();
+    frame(1112);
+    next.simulation.particleCount = 2000;
+    adapter.applyConfig(next);
+    frame(1128);
+    expect(renderer.renders).toBe(firstRender + 6);
+    expect(harness.computeLog.filter(e => e.kind === 'compute')).toHaveLength(computes + 2);
+
+    adapter.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, colorMode: 'age' });
+    frame(1144);
+    frame(1160);
+    expect(renderer.renders).toBe(firstRender + 7);
+    expect(harness.computeLog.filter(e => e.kind === 'compute')).toHaveLength(computes + 2);
+
+    adapter.start();
+    frame(1176);
+    frame(1192);
+    expect(renderer.renders).toBe(firstRender + 9);
+    adapter.dispose();
+  });
+
   it('keeps the current pipeline when the replacement cannot be built (#103)', async () => {
     const config = cloneConfig(DEFAULT_CONFIG);
     config.simulation.particleCount = 1000;
@@ -956,7 +1032,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
     const frame = harness.instances[0]!.animationLoopValues.at(-1) as (time: number) => void;
     frame(1000);
-    const material = (harness.scene!.children[0] as import('three').Sprite).material;
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
     const version = material.version;
     const controls = harness.controls[0]!;
     controls.target.set(10, 3, 2);
@@ -968,7 +1044,7 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     adapter.applyConfig(next);
     expect(material.blending).toBe(2); // Three AdditiveBlending
     expect(material.transparent).toBe(true);
-    expect(material.opacity).toBe(0.7);
+    expect(material.uniforms.opacity.value).toBe(0.7);
     expect(material.version).toBeGreaterThan(version);
     expect(controls).toMatchObject({ enabled: false, autoRotate: false });
     expect(controls.target.toArray()).toEqual([10, 3, 2]);
@@ -979,6 +1055,33 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     adapter.dispose();
     adapter.dispose();
     expect(controls.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('applies the particle colour mode live and keeps it across a count rebuild', async () => {
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
+    const frame = harness.instances[0]!.animationLoopValues.at(-1) as (time: number) => void;
+    frame(1000);
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    const dispose = vi.spyOn(material, 'dispose');
+    expect(material.uniforms.colorMode.value).toBe(0);
+
+    adapter.applyVisualEffects?.({ ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true, colorMode: 'velocity' });
+    expect(material.uniforms.colorMode.value).toBe(1);
+
+    adapter.applyVisualEffects?.({ ...DEFAULT_VISUAL_EFFECTS, colorMode: 'age' });
+    expect(material.uniforms.colorMode.value).toBe(2);
+
+    const next = cloneConfig(config);
+    next.simulation.particleCount = 2000;
+    adapter.applyConfig(next);
+    const rebuilt = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    expect(rebuilt).not.toBe(material);
+    expect(rebuilt.uniforms.colorMode.value).toBe(2);
+    expect(dispose).toHaveBeenCalledOnce();
+    adapter.dispose();
   });
 
   it('recovers with the latest nested config and disposes the old controls before replacing them', async () => {

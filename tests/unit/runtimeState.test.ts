@@ -72,9 +72,9 @@ test.each([undefined, null, NaN, Infinity, -1, MAX_FPS_MEASUREMENT_AGE_MS + 1])(
   },
 );
 
-test('accepts FPS at the exact freshness threshold when GPU timing is stale', () => {
+test.each([1999, 2000])('accepts FPS aged %i ms when GPU timing is stale', (fpsAgeMs) => {
   const state = createRendererRuntimeState({ ...ready,
-    fpsAgeMs: MAX_FPS_MEASUREMENT_AGE_MS, measurementAgeMs: MAX_GPU_MEASUREMENT_AGE_MS + 1 });
+    fpsAgeMs, measurementAgeMs: MAX_GPU_MEASUREMENT_AGE_MS + 1 });
   expect(state.fps).toBe(ready.fps);
   expect(state.gpuTimeMs).toBeNull();
 });

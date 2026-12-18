@@ -1,7 +1,6 @@
-# FPS freshness proposal (#55)
+# FPS freshness decision (#55)
 
-TV1 approved the shared `RendererStatus` contract at `83b6795`. TV3's
-sign-off on the adapter producer, including stall behavior, is pending.
+TV1 approved the contract and TV3 approved the producer at 1811bf2a713bd310d3682108861eeed9b8c125b4 (#144). Integration with #153 at cd45310ffcc1003a3116696524ee8cbc84f51ec0 retains both pause invalidations. Inside the F01 render block only successful submissions by the current running renderer count. Paused redraws and idle callbacks cannot refresh FPS.
 
 - `RendererStatus.fpsAgeMs?: number | null` is independent of compute
   `measurementAgeMs`. A monotonic sample timestamp is set after the frame
@@ -10,7 +9,7 @@ sign-off on the adapter producer, including stall behavior, is pending.
   the existing nominal 500 ms window.
 - A read of `getStatus()` subtracts the timestamp from `performance.now()`.
   Polling cannot renew a sample. Four nominal reporting windows (2000 ms)
-  are the proposed maximum age, inclusive. Pause, reset, count rebuild,
+  are the maximum age, inclusive. Pause, reset, count rebuild,
   renderer replacement/recovery and disposal clear the previous sample.
   Resume waits for a new reporting window.
 - An omitted or `undefined` FPS age means freshness is unknown, and `null`
@@ -22,7 +21,7 @@ sign-off on the adapter producer, including stall behavior, is pending.
   When the two independent branches are reconciled, stale FPS naturally
   becomes a null gap through that projection.
 
-## TV4 proposal for stalls
+## Approved stall behavior
 
 Keep the current measurement window when frames stall. Sustained low FPS
 still needs to produce samples. The 0.4 FPS regression in
@@ -38,8 +37,7 @@ includes the stall. FPS measures submission cadence over the window rather
 than the instantaneous frame rate at the moment rendering resumes. The
 2000 ms inclusive freshness limit continues to apply to the published sample.
 
-TV3 still needs to confirm the producer's stall and lifecycle invalidation
-semantics, including count rebuild. The benchmark collector stays independent.
+The benchmark collector stays independent. See [PR #144](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/pull/144) for revision-specific integration results and environment limits.
 
 ## Verification
 
