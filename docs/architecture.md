@@ -212,6 +212,35 @@ the latest values, and re-applies them to a replacement candidate right after
 view state. Adapter-side runtime recovery (#52) re-applies the state it already
 holds. Capability reporting and PNG capture are not part of this contract.
 
+**Adapter implementation of the view state (Issue #137).**
+`ThreeRendererAdapter.applyVisualEffects` sanitizes the state before use
+(`src/simulations/backend/visualEffects.ts`): numbers clamp to the #135 ranges,
+non-finite numbers and unknown colour modes keep the previous value, and nothing
+throws. Bloom and after-image trails run as one TSL `RenderPipeline` over a single
+scene pass (`src/simulations/backend/postProcessing.ts`) on both backends. The
+pipeline exists only while bloom or trails is on; with both off the frame calls
+`renderer.render(scene, camera)` directly, so the plain path costs what it did
+before. Topology changes (bloom/trails on or off) rebuild the pipeline;
+strength, radius, threshold and damping only write uniforms. Render targets
+follow the drawing-buffer size on every frame, so `resize` needs no rebuild,
+and a count rebuild (#103) keeps the pipeline because it reads the scene, not
+the particle buffers. The pipeline is disposed with its renderer (re-init #54,
+recovery #52, `dispose()`), and recovery rebuilds it from the state the adapter
+holds. If building or rendering it fails, the adapter logs one warning and
+draws directly for the rest of that renderer's life.
+
+GPU timing stays compute-only (INV-1). Render timestamp queries are switched off
+while the post-processing passes render: the adapter never resolves them, and on
+WebGL2 the nested pass renders otherwise begin a `TIME_ELAPSED` query while one
+is active.
+
+On-demand drawing while paused (F01) covers the new paths. A view-state edit or
+camera preset requests a frame. Trails keep drawing a paused frame until the
+after-image has faded below one 8-bit step (`trailSettleFrames`). OrbitControls
+damping (`dampingFactor` 0.06) and preset transitions (700 ms, eased) emit
+frames until they stop. A user gesture cancels a running transition. The last
+preset is restored, without a transition, on the camera that recovery creates.
+
 ### 4.1 Who owns each contract
 
 Issue #54 adds an explicit next-init action through `RendererSession` in the
