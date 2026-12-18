@@ -11,7 +11,7 @@
  */
 import type { ActualBackend, BackendPreference } from '../types/backend.ts';
 import type { LabConfig } from '../types/config.ts';
-import type { CameraPreset, VisualEffectsState } from '../types/visual.ts';
+import type { CameraPreset, FrameCapture, VisualCapabilities, VisualEffectsState } from '../types/visual.ts';
 
 /** GPU timing older than this is stale and must not be reported as available. */
 export const MAX_GPU_MEASUREMENT_AGE_MS = 2_000;
@@ -64,6 +64,23 @@ export interface RendererPort {
 
   /** Moves the camera to a named view preset. Optional for adapters without camera control. */
   setCameraPreset?(preset: CameraPreset): void;
+
+  /**
+   * Reports what this adapter can render on its current backend, including
+   * after a fallback, replacement or runtime recovery. Optional: a port without
+   * view features omits it, and `RendererSession` then reports the empty set.
+   */
+  getVisualCapabilities?(): VisualCapabilities;
+
+  /**
+   * Resolves with the PNG of the current frame, read after post-processing at
+   * drawing-buffer size. Never steps the simulation: a paused renderer still
+   * needs one redraw request. Repeated calls while one capture is pending
+   * resolve with that same capture. The promise rejects with `FrameCaptureError`
+   * (`cancelled`) when disposal, recovery or a replacement supersedes it, and
+   * there is no internal timeout — a hidden tab produces no frame.
+   */
+  capturePng?(): Promise<FrameCapture>;
 
   start(): void;
   pause(): void;

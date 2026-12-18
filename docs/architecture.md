@@ -171,6 +171,8 @@ init(target: RendererTarget): Promise<ActualBackend>
 applyConfig(config: Readonly<LabConfig>): void
 applyVisualEffects?(fx: Readonly<VisualEffectsState>): void
 setCameraPreset?(preset: CameraPreset): void
+getVisualCapabilities?(): VisualCapabilities
+capturePng?(): Promise<FrameCapture>
 start() / pause() / reset()
 getStatus(): RendererStatus
 dispose(): void
@@ -210,7 +212,40 @@ of throwing. `RendererSession` forwards both calls to the active port, caches
 the latest values, and re-applies them to a replacement candidate right after
 `applyConfig` and before `commit()`, so a backend switch (#54) keeps the user's
 view state. Adapter-side runtime recovery (#52) re-applies the state it already
-holds. Capability reporting and PNG capture are not part of this contract.
+holds.
+
+**Capabilities and frame capture (Issue #159).**
+`RendererPort` gains two more optional methods, `getVisualCapabilities?()` and
+`capturePng?()`. Both are additive, so a port without them compiles unchanged.
+
+- `VisualCapabilities` describes what the **running** backend actually enabled,
+  not what was asked for: `bloom`, `trails`, `colorModes`, `cameraPresets`,
+  `pngCapture`. An adapter reports `false`/empty for anything its current
+  backend could not enable, and re-reads after fallback, replacement and
+  recovery. The session returns the active port's answer while a replacement is
+  staged, and `EMPTY_VISUAL_CAPABILITIES` when no renderer or a disposed one is
+  in place. The UI compares this with the state it set to show "saved but off on
+  this backend" instead of claiming the effect is running.
+- `VISUAL_EFFECT_RANGES` and `DEFAULT_VISUAL_EFFECTS` are the single source for
+  the four numeric controls (strength 0–3/0.05, radius 0–1/0.01, threshold
+  0–1/0.01, damping 0.80–0.98/0.01). The UI is the only writer; an out-of-range
+  value is a caller bug, not something an adapter clamps.
+- `capturePng()` resolves with `{ bytes: Uint8Array; width; height }` for the
+  visible frame at drawing-buffer size, read after post-processing. It never
+  steps the simulation: a paused renderer is redrawn without compute. Repeated
+  calls while one capture is pending resolve with that same capture. The
+  adapter rejects with `FrameCaptureError` (`cancelled`) when disposal,
+  recovery or a replacement supersedes the request, and there is no internal
+  timeout because a hidden tab produces no frame. `Uint8Array` keeps `src/core`
+  free of DOM types; the UI owns the Blob and its URL.
+- The session rejects a capture with `FrameCaptureError` before it reaches an
+  adapter: `unavailable` with no renderer, `unsupported` when the port omits
+  `capturePng`, `cancelled` after disposal.
+- **Reset** stays a simulation reseed: it keeps visual effects and the camera
+  preset. **Restore Defaults** returns everything the user sees, so it also
+  applies `DEFAULT_VISUAL_EFFECTS` and `DEFAULT_CAMERA_PRESET` (`'orbit'`).
+  Both values remain runtime view state, outside `LabConfig`, Preset v2 and
+  `configHash`.
 
 ### 4.1 Who owns each contract
 
@@ -245,7 +280,7 @@ composition/lifecycle change requires TV1/TV3 review before merge.
 | `RendererPort`, `RendererStatus` | `src/core/renderer/RendererPort.ts` | TV1 | UI, perf, both renderers | TV1 |
 | `ActualBackend`, `BackendPreference` | `src/core/types/backend.ts` | TV1 | renderer, perf, UI | TV1 |
 | `LabConfig`, `SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig` | `src/core/types/config.ts` | TV1 | UI, renderer, presets, future server | TV1 |
-| `ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS`, `CameraPreset` | `src/core/types/visual.ts` | TV1 | UI, renderer, session | TV1 |
+| `ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS`, `CameraPreset`, `VisualCapabilities`, `VISUAL_EFFECT_RANGES`, `FrameCapture`, `FrameCaptureError` | `src/core/types/visual.ts` | TV1 | UI, renderer, session | TV1 |
 | Preset JSON v2 | `src/presets/preset.ts` | TV4 | UI, future server | TV4 |
 | `PerformanceSnapshot`, `configHash` | `src/core/types/measurement.ts`, `src/core/measurement/configHash.ts` | TV1 | TV5, ingestion | TV1 |
 
