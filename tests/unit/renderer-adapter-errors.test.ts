@@ -24,6 +24,17 @@ const harness = vi.hoisted(() => ({
   timestampValue: 4,
   cachedTimestamp: false,
   noticeInsertions: 0,
+  /** Post-processing pipelines the adapter built, in order (#137). */
+  postProcessing: [] as Array<{
+    key: string;
+    fx: import('../../src/core/types/visual.ts').VisualEffectsState;
+    updates: Array<import('../../src/core/types/visual.ts').VisualEffectsState>;
+    renders: number;
+    disposed: boolean;
+    renderer: unknown;
+  }>,
+  postProcessingBuildError: null as Error | null,
+  postProcessingRenderError: null as Error | null,
   /** Compute nodes in submission order, plus dispose events, for #103 ordering checks. */
   computeLog: [] as Array<{ kind: 'compute' | 'dispose'; node: unknown }>,
   instances: [] as Array<{
@@ -47,6 +58,8 @@ vi.mock('three/addons/controls/OrbitControls.js', async () => {
   class OrbitControls extends EventTarget {
     enabled = true;
     autoRotate = false;
+    enableDamping = false;
+    dampingFactor = 0.05;
     target = new Vector3();
     update = vi.fn();
     dispose = vi.fn();
@@ -65,6 +78,26 @@ vi.mock('../../src/simulations/shared/particleBuffers.ts', async () => {
     harness.buffers.push(buffers);
     return buffers;
   } };
+});
+
+vi.mock('../../src/simulations/backend/postProcessing.ts', async () => {
+  const { postProcessingKey } = await import('../../src/simulations/backend/visualEffects.ts');
+  return {
+    createPostProcessing: (renderer: unknown, _scene: unknown, _camera: unknown, fx: import('../../src/core/types/visual.ts').VisualEffectsState) => {
+      if (harness.postProcessingBuildError) throw harness.postProcessingBuildError;
+      const record = { key: postProcessingKey(fx), fx: { ...fx }, updates: [] as Array<typeof fx>, renders: 0, disposed: false, renderer };
+      harness.postProcessing.push(record);
+      return {
+        key: record.key,
+        update: (next: typeof fx) => { record.updates.push({ ...next }); },
+        render: () => {
+          if (harness.postProcessingRenderError) throw harness.postProcessingRenderError;
+          record.renders += 1;
+        },
+        dispose: () => { record.disposed = true; },
+      };
+    },
+  };
 });
 
 vi.mock('three/webgpu', async () => {
@@ -250,6 +283,9 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     harness.timestampValue = 4;
     harness.cachedTimestamp = false;
     harness.noticeInsertions = 0;
+    harness.postProcessing.length = 0;
+    harness.postProcessingBuildError = null;
+    harness.postProcessingRenderError = null;
     harness.computeLog.length = 0;
     harness.instances.length = 0;
     vi.stubGlobal('navigator', { gpu: { requestAdapter: vi.fn(async () => ({})) } });
@@ -1045,4 +1081,224 @@ describe('ThreeRendererAdapter initialization error classification', () => {
     expect(harness.controls[1]!.dispose).toHaveBeenCalledOnce();
   });
 
+});
+
+describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => {
+  const fx = (patch: Partial<import('../../src/core/types/visual.ts').VisualEffectsState> = {}) => ({ ...DEFAULT_VISUAL_EFFECTS, ...patch });
+
+  beforeEach(() => {
+    harness.scenario = '';
+    harness.buffers.length = 0;
+    harness.controls.length = 0;
+    harness.scene = null;
+    harness.camera = null;
+    harness.deferWebGLInit = false;
+    harness.webGLInitStarted = false;
+    harness.resolveWebGLInit = null;
+    harness.timestampSupported = false;
+    harness.deferTimestamps = false;
+    harness.computeLog.length = 0;
+    harness.instances.length = 0;
+    harness.postProcessing.length = 0;
+    harness.postProcessingBuildError = null;
+    harness.postProcessingRenderError = null;
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: vi.fn(async () => ({})) } });
+    vi.stubGlobal('document', {
+      createElement: () => ({ className: '', textContent: '', setAttribute: vi.fn(), remove: vi.fn() }),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function setup() {
+    const config = cloneConfig(DEFAULT_CONFIG);
+    config.simulation.particleCount = 1000;
+    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
+    const renderer = harness.instances.at(-1)!;
+    let time = 1000;
+    const frame = (): void => { time += 16; renderer.animationLoopCallback!(time); };
+    frame();
+    return { adapter, config, renderer, frame };
+  }
+
+  it('renders directly while bloom and trails are off (zero-cost bypass)', async () => {
+    const { adapter, renderer, frame } = await setup();
+    adapter.applyVisualEffects(fx({ colorMode: 'age' }));
+    adapter.start();
+    const before = renderer.renders;
+    frame(); frame();
+    expect(renderer.renders).toBe(before + 2);
+    expect(harness.postProcessing).toHaveLength(0);
+    adapter.dispose();
+  });
+
+  it('builds once per pass topology, updates uniforms in place and drops the pipeline when both effects are off', async () => {
+    const { adapter, renderer, frame } = await setup();
+    adapter.start();
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, bloomStrength: 1.5 }));
+    expect(harness.postProcessing).toHaveLength(1);
+    const bloom = harness.postProcessing[0]!;
+    expect(bloom).toMatchObject({ key: 'bloom|', renderer: expect.anything() });
+    const direct = renderer.renders;
+    frame();
+    expect(bloom.renders).toBe(1);
+    expect(renderer.renders).toBe(direct);
+
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, bloomStrength: 2.5, bloomThreshold: 0.3 }));
+    expect(harness.postProcessing).toHaveLength(1);
+    expect(bloom.updates.at(-1)).toMatchObject({ bloomStrength: 2.5, bloomThreshold: 0.3 });
+
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, trailsEnabled: true }));
+    expect(bloom.disposed).toBe(true);
+    expect(harness.postProcessing.at(-1)).toMatchObject({ key: 'bloom|trails', disposed: false });
+
+    adapter.applyVisualEffects(fx());
+    expect(harness.postProcessing.at(-1)!.disposed).toBe(true);
+    frame();
+    expect(renderer.renders).toBe(direct + 1);
+    adapter.dispose();
+  });
+
+  it('sanitizes view state instead of throwing (#152 contract)', async () => {
+    const { adapter } = await setup();
+    const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    adapter.applyVisualEffects(fx({ trailsEnabled: true, trailsDamping: 0.5, colorMode: 'velocity' }));
+    expect(harness.postProcessing[0]!.fx.trailsDamping).toBe(0.8);
+    expect(material.uniforms.colorMode.value).toBe(1);
+
+    expect(() => adapter.applyVisualEffects(fx({
+      trailsEnabled: true, trailsDamping: Number.NaN, bloomStrength: 9, colorMode: 'strobe' as 'solid',
+    }))).not.toThrow();
+    expect(harness.postProcessing[0]!.updates.at(-1)).toMatchObject({ trailsDamping: 0.8, bloomStrength: 3, colorMode: 'velocity' });
+    expect(material.uniforms.colorMode.value).toBe(1);
+
+    // The kept colour mode, not the rejected one, reaches a rebuilt material.
+    const next = cloneConfig(DEFAULT_CONFIG);
+    next.simulation.particleCount = 2000;
+    adapter.applyConfig(next);
+    const rebuilt = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
+    expect(rebuilt.uniforms.colorMode.value).toBe(1);
+    // A count rebuild keeps the post-processing pipeline; it does not read particle buffers.
+    expect(harness.postProcessing).toHaveLength(1);
+    adapter.dispose();
+  });
+
+  it('keeps drawing a paused frame with trails until the after-image settles, then stops', async () => {
+    const { trailSettleFrames } = await import('../../src/simulations/backend/visualEffects.ts');
+    const { adapter, frame } = await setup();
+    adapter.applyVisualEffects(fx({ trailsEnabled: true, trailsDamping: 0.9 }));
+    const trails = harness.postProcessing[0]!;
+    for (let i = 0; i < 200; i += 1) frame();
+    const settle = trailSettleFrames(0.9);
+    // One frame for the edit, which also arms the settle window.
+    expect(trails.renders).toBe(settle);
+    for (let i = 0; i < 20; i += 1) frame();
+    expect(trails.renders).toBe(settle);
+
+    adapter.applyVisualEffects(fx({ trailsEnabled: false, bloomEnabled: true }));
+    const bloom = harness.postProcessing[1]!;
+    for (let i = 0; i < 20; i += 1) frame();
+    // Bloom alone has no history: exactly one paused frame per edit.
+    expect(bloom.renders).toBe(1);
+    adapter.dispose();
+  });
+
+  it('falls back to direct rendering when post-processing cannot be built or rendered', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { adapter, renderer, frame } = await setup();
+    adapter.start();
+    harness.postProcessingBuildError = new Error('node build failed');
+    expect(() => adapter.applyVisualEffects(fx({ bloomEnabled: true }))).not.toThrow();
+    expect(warn).toHaveBeenCalledOnce();
+    const direct = renderer.renders;
+    frame();
+    expect(renderer.renders).toBe(direct + 1);
+    // The failure is sticky for this renderer; later edits do not retry every call.
+    harness.postProcessingBuildError = null;
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, trailsEnabled: true }));
+    expect(harness.postProcessing).toHaveLength(0);
+    adapter.dispose();
+
+    const second = await setup();
+    second.adapter.start();
+    second.adapter.applyVisualEffects(fx({ bloomEnabled: true }));
+    harness.postProcessingRenderError = new Error('render failed');
+    const before = second.renderer.renders;
+    expect(() => second.frame()).not.toThrow();
+    expect(second.renderer.renders).toBe(before + 1);
+    expect(harness.postProcessing[0]!.disposed).toBe(true);
+    second.adapter.dispose();
+  });
+
+  it('disposes the pipeline with the renderer and rebuilds it with the same state after recovery (#52)', async () => {
+    harness.deferWebGLInit = true;
+    const { adapter, renderer } = await setup();
+    adapter.start();
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, bloomStrength: 2 }));
+    adapter.setCameraPreset('side');
+    const first = harness.postProcessing[0]!;
+    renderer.triggerDeviceLost();
+    await vi.waitFor(() => expect(harness.webGLInitStarted).toBe(true));
+    expect(first.disposed).toBe(true);
+    harness.resolveWebGLInit!();
+    await vi.waitFor(() => expect(adapter.getStatus()).toMatchObject({ actual: 'webgl2', running: true }));
+    const rebuilt = harness.postProcessing.at(-1)!;
+    expect(rebuilt).not.toBe(first);
+    expect(rebuilt).toMatchObject({ key: 'bloom|', disposed: false, renderer: expect.anything() });
+    expect(rebuilt.renderer).not.toBe(first.renderer);
+    expect(rebuilt.fx.bloomStrength).toBe(2);
+    // The preset is restored on the replacement camera without a transition.
+    // Turn the effects off so the next frame draws directly and exposes the camera.
+    adapter.applyVisualEffects(fx());
+    expect(rebuilt.disposed).toBe(true);
+    harness.instances.at(-1)!.animationLoopCallback!(5000);
+    const position = harness.camera!.position;
+    expect(position.x).toBeCloseTo(30, 5);
+    expect(Math.hypot(position.y, position.z)).toBeLessThan(1e-6);
+    adapter.dispose();
+  });
+
+  it('enables orbit damping and eases camera presets while paused', async () => {
+    const { adapter, renderer, frame } = await setup();
+    const controls = harness.controls.at(-1)! as unknown as EventTarget & { enableDamping: boolean; dampingFactor: number; target: import('three').Vector3 };
+    expect(controls).toMatchObject({ enableDamping: true, dampingFactor: 0.06 });
+    const camera = harness.camera!;
+    expect(camera.position.toArray()).toEqual([0, 0, 30]);
+
+    adapter.setCameraPreset('top');
+    const before = renderer.renders;
+    frame(); frame();
+    const midway = camera.position.clone();
+    expect(midway.y).toBeGreaterThan(0);
+    expect(midway.y).toBeLessThan(30);
+    expect(midway.length()).toBeCloseTo(30, 5);
+    for (let i = 0; i < 60; i += 1) frame();
+    expect(camera.position.y).toBeCloseTo(30, 3);
+    expect(Math.hypot(camera.position.x, camera.position.z)).toBeLessThan(0.05);
+    const drawn = renderer.renders - before;
+    // Paused: frames are drawn for the ~700 ms transition only.
+    expect(drawn).toBeGreaterThan(2);
+    for (let i = 0; i < 10; i += 1) frame();
+    expect(renderer.renders - before).toBe(drawn);
+
+    adapter.setCameraPreset('closeup');
+    frame(); frame();
+    controls.dispatchEvent(new Event('start'));
+    const grabbed = camera.position.clone();
+    for (let i = 0; i < 60; i += 1) frame();
+    // A user gesture takes over: the transition stops where it was.
+    expect(camera.position.toArray()).toEqual(grabbed.toArray());
+
+    adapter.setCameraPreset('nowhere' as 'top');
+    adapter.setCameraPreset('closeup');
+    for (let i = 0; i < 60; i += 1) frame();
+    expect(camera.position.length()).toBeCloseTo(12, 3);
+    adapter.dispose();
+    expect(() => adapter.setCameraPreset('orbit')).not.toThrow();
+  });
 });
