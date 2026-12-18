@@ -1,11 +1,13 @@
 import { parameterInputs, simulationFields, strengthRanges } from './controls/presetParameters.ts';
 import { rangeField, visualFields } from './controls/fields.ts';
+import { cameraPresetMarkup, visualEffectsMarkup } from './controls/visual.ts';
 
 const icons = {
   theater: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
   hud: '<path d="M3 5h18v14H3zM3 9h18M7 15h4"/>',
   inspector: '<path d="M3 4h18v16H3zM14 4v16m3-12h1m-1 4h1"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 3h.01"/>',
+  snapshot: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3"/>',
 } as const;
 
 function icon(name: keyof typeof icons): string {
@@ -30,6 +32,7 @@ export function createLabMarkup(): string {
           <div class="studio-actions studio-surface" role="group" aria-label="Công cụ Studio">
             <button id="studio-theater" type="button" aria-label="Toàn màn hình" title="Toàn màn hình (F)" aria-keyshortcuts="F" aria-pressed="false">${icon('theater')}<span class="toolbar-label">Toàn màn hình</span></button>
             <button id="studio-hide-hud" type="button" aria-label="Ẩn HUD" title="Ẩn HUD (H)" aria-keyshortcuts="H">${icon('hud')}<span class="toolbar-label">Ẩn HUD</span></button>
+            <button id="studio-png" type="button" aria-label="Xuất PNG" aria-describedby="studio-visual-state" disabled>${icon('snapshot')}<span class="toolbar-label">PNG</span></button>
             <button id="studio-inspector-toggle" type="button" aria-label="Inspector" title="Inspector ([ / ])" aria-expanded="false" aria-controls="studio-inspector">${icon('inspector')}<span class="toolbar-label">Inspector</span></button>
             <button id="studio-shortcuts" type="button" aria-label="Phím tắt" title="Phím tắt (?)" aria-haspopup="dialog">${icon('help')}</button>
           </div>
@@ -45,6 +48,7 @@ export function createLabMarkup(): string {
             <button id="toggle-preview" data-runtime-control type="button" aria-label="Tạm dừng xem trước" title="Phát / tạm dừng (Space)" aria-keyshortcuts="Space">Ⅱ</button>
             <button id="reset-preview" data-runtime-control type="button" aria-label="Đặt lại mô phỏng" title="Đặt lại (R)" aria-keyshortcuts="R">Đặt lại</button>
           </div>
+          ${cameraPresetMarkup()}
         </div>
 
         <div class="studio-workspace">
@@ -117,8 +121,8 @@ export function createLabMarkup(): string {
                   <label class="check-field"><input id="camera-enabled" type="checkbox"> Bật điều khiển camera</label>
                   <label class="check-field"><input id="camera-auto-rotate" type="checkbox"> Tự động xoay</label>
                   ${rangeField('camera-distance', 'Khoảng cách camera', visualFields.distance, false)}
-                  <p class="field-hint">Góc máy đặt sẵn, hiệu ứng và xuất PNG đang chờ backend hỗ trợ.</p>
                 </section>
+                ${visualEffectsMarkup()}
               </div>
 
               <div id="studio-panel-presets" role="tabpanel" aria-labelledby="studio-tab-presets" hidden>

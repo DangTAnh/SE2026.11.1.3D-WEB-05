@@ -79,6 +79,7 @@
 .studio-actions, .studio-dock, .mode-switch, .playback { display: flex; gap: 4px; }
 .studio-actions, .studio-dock { padding: 4px; }
 .studio-actions button, .studio-dock button { pointer-events: auto; white-space: nowrap; }
+.studio-dock select { pointer-events: auto; max-width: 100%; }
 .studio-actions button { display: grid; width: 44px; padding: 0; place-items: center; }
 .studio-actions button:has(.toolbar-label) { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 10px; }
 .toolbar-label { font-size: 12px; }

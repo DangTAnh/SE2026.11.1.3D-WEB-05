@@ -4,6 +4,7 @@ import type { RendererPort } from '../core/renderer/RendererPort.ts';
 import type { BackendSwitchResult } from '../composition/backendSwitch.ts';
 import { bindLabControls, renderLabControls } from './controls/controlBindings.ts';
 import { bindStudio } from './controls/studio.ts';
+import { bindVisualControls } from './controls/visual.ts';
 import { createSparkline } from './overlays/sparkline.ts';
 import { byId } from './dom.ts';
 import { createToastController } from './notifications.ts';
@@ -50,6 +51,7 @@ export function mountLabUI(
 
   const toast = createToastController();
   const disposeStudio = bindStudio();
+  const visual = bindVisualControls(root, rendererPort, toast.notify);
   const fpsHistory = createSparkline(byId<SVGPathElement>('fps-history'), 5);
   const gpuHistory = createSparkline(byId<SVGPathElement>('gpu-history'), 0.1);
   const clearHistory = (): void => {
@@ -68,12 +70,14 @@ export function mountLabUI(
       return;
     }
     if (!configApplied) {
+      visual.refresh();
       clearHistory();
       renderRuntimeStatus(createRendererRuntimeState(undefined, true));
       return;
     }
     try {
       const status = rendererPort?.getStatus();
+      visual.refresh(status?.actual);
       const state = createRendererRuntimeState(status);
       renderRuntimeStatus(state);
       const currentCanvas = root.querySelector<HTMLCanvasElement>('#preview-canvas');
@@ -95,6 +99,7 @@ export function mountLabUI(
         toggle.setAttribute('aria-label', running ? 'Tạm dừng xem trước' : 'Tiếp tục xem trước');
       }
     } catch {
+      visual.refresh();
       clearHistory();
       renderRuntimeStatus(createRendererRuntimeState(undefined, true));
     }
@@ -137,7 +142,10 @@ export function mountLabUI(
       ...(presetName === undefined ? {} : { name: presetName }), config: cloneConfig(config) }),
     importPresetDocument: document => updateConfig(document.config, true,
       document.name === undefined ? {} : { name: document.name }),
-    restoreDefaults: () => updateConfig(cloneConfig(DEFAULT_CONFIG), true, {}),
+    restoreDefaults: () => {
+      updateConfig(cloneConfig(DEFAULT_CONFIG), true, {});
+      visual.restoreDefaults();
+    },
     resetSimulation: () => { resetSimulation(); refreshStatus(); },
     toggleSimulation: () => {
       if (!rendererPort) return;
@@ -187,6 +195,7 @@ export function mountLabUI(
     window.clearInterval(statusTimer);
     disposeControls();
     disposeStudio();
+    visual.dispose();
     clearHistory();
     toast.dispose();
     resizeObserver?.disconnect();
