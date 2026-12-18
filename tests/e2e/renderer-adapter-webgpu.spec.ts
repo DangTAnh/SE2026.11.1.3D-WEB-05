@@ -17,7 +17,11 @@ test('WebGPU adapter initializes and renders on the application canvas when avai
   expect(dimensions.height).toBeGreaterThan(1);
   const uniqueRenderedColors = await page.locator('#preview-canvas').evaluate(async (canvas: HTMLCanvasElement) => {
     const image = new Image();
-    image.src = canvas.toDataURL();
+    // Read in the render frame. After presentation the WebGPU swap texture
+    // can already be discarded even though the visible canvas has particles.
+    image.src = await new Promise<string>(resolve => {
+      requestAnimationFrame(() => resolve(canvas.toDataURL()));
+    });
     await image.decode();
     const probe = document.createElement('canvas');
     probe.width = image.width;
