@@ -164,7 +164,7 @@ test('same-name replacement refreshes availability and invalidates pending PNGs,
   expect(await page.locator('body').getAttribute('data-late-download')).toBeNull();
 });
 
-test('visual controls fit at desktop/mobile sizes with keyboard and no axe AA violations @a11y', async ({ page }) => {
+test('visual controls fit at desktop/mobile sizes with keyboard and no axe AA violations @a11y', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await configurePort(page);
   await expect(page.getByRole('checkbox', { name: 'Bật Bloom' })).toBeEnabled();
@@ -178,4 +178,19 @@ test('visual controls fit at desktop/mobile sizes with keyboard and no axe AA vi
   expect(layout).toEqual({ fits: true, focusVisible: true });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(violations).toEqual([]);
+
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', requested: 'webgpu' }));
+    await expect(page.locator('#actual-backend')).toHaveText('WebGL2 fallback');
+    const compact = await page.evaluate(() => ({
+      headerHeight: document.querySelector('.studio-header')!.getBoundingClientRect().height,
+      buttonsFit: [...document.querySelectorAll('.studio-actions button')].every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.width >= 44 && rect.height >= 44 && rect.left >= 0 && rect.right <= innerWidth;
+      }),
+    }));
+    expect(compact.buttonsFit).toBe(true);
+    expect(compact.headerHeight).toBeLessThan(100);
+  }
 });

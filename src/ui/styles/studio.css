@@ -202,4 +202,8 @@ kbd { padding: 2px 4px; border: 1px solid var(--ui-border); border-radius: 3px; 
 
 @media (max-width: 360px) {
   .studio-brand h1 { font-size: 12px; }
+  .lab-shell:not([data-theater]) .studio-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+  }
 }
