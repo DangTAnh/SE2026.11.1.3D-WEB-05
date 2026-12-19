@@ -2,6 +2,7 @@ import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavi
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { cloneConfig, DEFAULT_CONFIG, parsePresetDocument } from '../../src/presets/preset.ts';
+import { DEFAULT_CAMERA_PRESET, DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
 
 const fixturePage = '/tests/e2e/fixtures/renderer-port.html';
 
@@ -91,8 +92,13 @@ test('pause, resume, reset and defaults use the port; unmount and unload dispose
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
   await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
-  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
-    .toEqual(['applyConfig', 'reset']);
+  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus')))
+    .toEqual([
+      { type: 'applyConfig', config: DEFAULT_CONFIG },
+      { type: 'reset' },
+      { type: 'applyVisualEffects', fx: DEFAULT_VISUAL_EFFECTS },
+      { type: 'setCameraPreset', preset: DEFAULT_CAMERA_PRESET },
+    ]);
   await expect(page.locator('#speed-value')).toContainText('1,2');
 
   await page.evaluate(() => {
