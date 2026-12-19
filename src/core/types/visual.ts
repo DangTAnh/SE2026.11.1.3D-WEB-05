@@ -30,3 +30,68 @@ export const DEFAULT_VISUAL_EFFECTS: Readonly<VisualEffectsState> = Object.freez
 });
 
 export type CameraPreset = 'orbit' | 'top' | 'side' | 'closeup';
+
+export const CAMERA_PRESETS: readonly CameraPreset[] = Object.freeze(['orbit', 'top', 'side', 'closeup']);
+/** Restore Defaults returns the camera here; Reset leaves it unchanged. */
+export const DEFAULT_CAMERA_PRESET: CameraPreset = 'orbit';
+
+/**
+ * What the running backend can actually do, not what it was asked to do.
+ * An adapter reports `false`/empty for anything it could not enable on its
+ * current backend; the session returns the empty set while no renderer runs.
+ */
+export interface VisualCapabilities {
+  bloom: boolean;
+  trails: boolean;
+  colorModes: readonly ColorMode[];
+  cameraPresets: readonly CameraPreset[];
+  pngCapture: boolean;
+}
+
+export const EMPTY_VISUAL_CAPABILITIES: Readonly<VisualCapabilities> = Object.freeze({
+  bloom: false,
+  trails: false,
+  colorModes: Object.freeze([]) as readonly ColorMode[],
+  cameraPresets: Object.freeze([]) as readonly CameraPreset[],
+  pngCapture: false,
+});
+
+export interface VisualEffectRange {
+  min: number;
+  max: number;
+  step: number;
+}
+
+/**
+ * Control ranges shared by the UI and the adapter. A value outside its range is
+ * a caller bug, not something an adapter clamps: the UI is the only writer.
+ */
+export const VISUAL_EFFECT_RANGES: Readonly<Record<
+  'bloomStrength' | 'bloomRadius' | 'bloomThreshold' | 'trailsDamping',
+  VisualEffectRange
+>> = Object.freeze({
+  bloomStrength: Object.freeze({ min: 0, max: 3, step: 0.05 }),
+  bloomRadius: Object.freeze({ min: 0, max: 1, step: 0.01 }),
+  bloomThreshold: Object.freeze({ min: 0, max: 1, step: 0.01 }),
+  trailsDamping: Object.freeze({ min: 0.8, max: 0.98, step: 0.01 }),
+});
+
+/** One encoded PNG frame at drawing-buffer size. Bytes stay DOM-free for `src/core`. */
+export interface FrameCapture {
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/** Why a frame capture produced no image; `cancelled` is not an error the UI reports. */
+export type FrameCaptureFailure = 'cancelled' | 'unsupported' | 'unavailable';
+
+export class FrameCaptureError extends Error {
+  readonly reason: FrameCaptureFailure;
+
+  constructor(reason: FrameCaptureFailure) {
+    super(`Frame capture ${reason}`);
+    this.name = 'FrameCaptureError';
+    this.reason = reason;
+  }
+}

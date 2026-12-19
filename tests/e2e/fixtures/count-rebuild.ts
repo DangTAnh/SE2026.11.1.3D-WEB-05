@@ -11,7 +11,7 @@ import { WebGPURenderer, type Scene, type Sprite, type PointsNodeMaterial, type 
 import { ThreeRendererAdapter } from '../../../src/simulations/rendererAdapter.ts';
 import { DEFAULT_CONFIG, cloneConfig, type LabConfig } from '../../../src/presets/preset.ts';
 import type { RendererPort, RendererStatus } from '../../../src/core/renderer/RendererPort.ts';
-import type { VisualEffectsState } from '../../../src/core/types/visual.ts';
+import { DEFAULT_VISUAL_EFFECTS, type ColorMode, type VisualEffectsState } from '../../../src/core/types/visual.ts';
 
 export interface PositionSummary {
   /** Element count of the rendered attribute (vec3 entries). */
@@ -31,11 +31,14 @@ export interface PositionSummary {
 export interface RebuildHarness {
   init(config: Partial<{ count: number; mode: LabConfig['mode']; backend: LabConfig['backendPreference'] }>): Promise<RendererStatus>;
   apply(patch: Partial<{ count: number; mode: LabConfig['mode'] }>): void;
+  setColorMode(mode: ColorMode): void;
   applyVisualEffects(effects: VisualEffectsState): void;
   signalWebGpuLoss(): void;
   start(): void;
   pause(): void;
   frames(n: number): Promise<number>;
+  presented(): Promise<number>;
+  animationFrames(n: number): Promise<void>;
   readPositions(): Promise<PositionSummary>;
   status(): RendererStatus;
   dispose(): void;
@@ -50,12 +53,14 @@ declare global {
 let lastRenderer: WebGPURenderer | null = null;
 let lastScene: Scene | null = null;
 let renderCalls = 0;
+let presentation = 0;
 const nativeRender = WebGPURenderer.prototype.render;
 WebGPURenderer.prototype.render = function patchedRender(this: WebGPURenderer, scene, camera) {
+  const result = nativeRender.call(this, scene, camera);
   lastRenderer = this;
   lastScene = scene as Scene;
   renderCalls += 1;
-  return nativeRender.call(this, scene, camera);
+  return result;
 };
 
 const host = document.querySelector<HTMLElement>('#host')!;
@@ -68,13 +73,12 @@ function renderedPoints(): Sprite {
   return sprites[0];
 }
 
-function waitFrames(n: number): Promise<number> {
-  const target = renderCalls + n;
+function waitForDraws(target: number): Promise<number> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
     const tick = (): void => {
       if (renderCalls >= target) resolve(renderCalls);
-      else if (performance.now() - started > 30_000) reject(new Error(`Timed out waiting for ${n} rendered frames.`));
+      else if (performance.now() - started > 30_000) reject(new Error(`Expected draw ${target}, saw ${renderCalls}.`));
       else requestAnimationFrame(tick);
     };
     tick();
@@ -95,6 +99,7 @@ window.rebuild = {
     host.replaceChildren(canvas);
     adapter = new ThreeRendererAdapter(canvas, config);
     adapter.applyConfig(config);
+    presentation = renderCalls + 1;
     await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
     return adapter.getStatus();
   },
@@ -104,11 +109,27 @@ window.rebuild = {
     if (count !== undefined) next.simulation.particleCount = count;
     if (mode !== undefined) next.mode = mode;
     config = next;
+    presentation = renderCalls + 1;
     adapter.applyConfig(next);
   },
+  setColorMode(mode) {
+    if (!adapter) throw new Error('Adapter is not initialized.');
+    presentation = renderCalls + 1;
+    adapter.applyVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, colorMode: mode });
+  },
   start() { adapter?.start(); },
-  pause() { adapter?.pause(); },
-  frames: waitFrames,
+  pause() {
+    if (!adapter) return;
+    presentation = renderCalls + 1;
+    adapter.pause();
+  },
+  frames: n => waitForDraws(renderCalls + n),
+  presented: () => waitForDraws(presentation),
+  async animationFrames(n) {
+    for (let frame = 0; frame < n; frame += 1) {
+      await new Promise<number>(resolve => requestAnimationFrame(resolve));
+    }
+  },
   async readPositions() {
     if (!lastRenderer) throw new Error('No frame has been rendered yet.');
     const points = renderedPoints();
@@ -152,6 +173,7 @@ window.rebuild = {
   applyVisualEffects(effects) {
     const port: RendererPort | null = adapter;
     if (!port?.applyVisualEffects) throw new Error('Studio effects are not implemented by this adapter.');
+    presentation = renderCalls + 1;
     port.applyVisualEffects(effects);
   },
   signalWebGpuLoss() {
