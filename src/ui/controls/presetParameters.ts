@@ -4,6 +4,12 @@ import type { LabConfig } from '../../presets/preset.ts';
 const { simulation } = schema.properties.config.properties;
 const { attractor, vortex } = schema.$defs;
 
+export const simulationFields = {
+  count: { ...simulation.properties.particleCount, multipleOf: 1 },
+  speed: simulation.properties.speed,
+  size: simulation.properties.particleSize,
+};
+
 export const strengthRanges = {
   attractor: attractor.properties.attractorStrength,
   vortex: vortex.properties.vortexStrength,
