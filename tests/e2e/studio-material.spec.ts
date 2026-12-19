@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { DEFAULT_VISUAL_EFFECTS, type VisualEffectsState } from '../../src/core/types/visual.ts';
 import { probeCapabilities } from './support/capabilities.ts';
@@ -7,11 +6,11 @@ import { probeCapabilities } from './support/capabilities.ts';
 // pixels, since a non-preserved WebGL drawing buffer may be empty after present.
 async function frame(page: Page, effects?: Partial<VisualEffectsState>) {
   if (effects) {
-    // Register the draw in the same browser task. A paused renderer may
-    // present exactly one frame after an edit, then stop drawing.
+    // Arm the presentation target before calling the adapter so a paused
+    // renderer that draws exactly one frame cannot race the waiter.
     await page.evaluate(fx => {
       window.rebuild.applyVisualEffects(fx);
-      return window.rebuild.frames(1);
+      return window.rebuild.presented();
     }, { ...DEFAULT_VISUAL_EFFECTS, ...effects });
   }
   const png = await page.locator('#host canvas').screenshot();
@@ -63,7 +62,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
         await window.rebuild.frames(15);
         const status = window.rebuild.status();
         window.rebuild.pause();
-        await window.rebuild.frames(1);
+        await window.rebuild.presented();
         return status;
       });
       expect(running).toMatchObject({ actual: backend, running: true });
@@ -72,19 +71,14 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       const solid = await frame(page);
       await info.attach(backend + '-solid.png', { body: solid.png, contentType: 'image/png' });
 
-      // Draft #139 also runs against pre-#136 dev. #153 adds the material,
-      // but its adapter explicitly ignores bloom/trails pending #137.
-      if (existsSync('src/simulations/shared/particleMaterial.ts')) {
-        const before = await page.evaluate(() => window.rebuild.readPositions());
-        const age = await frame(page, { colorMode: 'age' });
-        await info.attach(backend + '-age.png', { body: age.png, contentType: 'image/png' });
-        expect(Math.abs(age.meanRed - solid.meanRed)).toBeGreaterThan(1);
-        const restored = await frame(page, { colorMode: 'solid' });
-        expect(Math.abs(restored.meanRed - solid.meanRed)).toBeLessThan(1);
-        expect((await page.evaluate(() => window.rebuild.readPositions())).absSum).toBe(before.absSum);
-      } else {
-        info.annotations.push({ type: 'NOT_RUN', description: 'Age shading needs #136. Only baseline pixels and timing checked.' });
-      }
+      // #153 is integrated on dev; age/solid shading must always run and keep positions fixed.
+      const before = await page.evaluate(() => window.rebuild.readPositions());
+      const age = await frame(page, { colorMode: 'age' });
+      await info.attach(backend + '-age.png', { body: age.png, contentType: 'image/png' });
+      expect(Math.abs(age.meanRed - solid.meanRed)).toBeGreaterThan(1);
+      const restored = await frame(page, { colorMode: 'solid' });
+      expect(Math.abs(restored.meanRed - solid.meanRed)).toBeLessThan(1);
+      expect((await page.evaluate(() => window.rebuild.readPositions())).absSum).toBe(before.absSum);
       // Opt in on #137 candidates while this PR is draft. A no-op adapter
       // must fail even if the underlying cloud is already bright.
       if (process.env.STUDIO_BLOOM === '1') {
@@ -97,7 +91,13 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
         info.annotations.push({ type: 'NOT_RUN', description: 'Bloom requires #137 and STUDIO_BLOOM=1.' });
       }
       expect(await page.evaluate(() => window.rebuild.status())).toMatchObject({
-        actual: backend, running: false, gpuTimingAvailable: false, gpuTimeMs: null, measurementAgeMs: null,
+        actual: backend,
+        running: false,
+        fps: null,
+        fpsAgeMs: null,
+        gpuTimingAvailable: false,
+        gpuTimeMs: null,
+        measurementAgeMs: null,
       });
     } finally {
       await page.evaluate(() => window.rebuild.dispose());

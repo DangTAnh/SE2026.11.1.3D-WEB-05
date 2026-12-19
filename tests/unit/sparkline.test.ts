@@ -4,7 +4,7 @@ import type { RendererStatus } from '../../src/core/renderer/RendererPort.ts';
 import { awaitingStudio } from '../support/studioDependency.ts';
 
 const live: RendererStatus = {
-  actual: 'webgl2', requested: 'auto', running: true, fps: 60,
+  actual: 'webgl2', requested: 'auto', running: true, fps: 60, fpsAgeMs: 0,
   gpuTimingAvailable: true, gpuTimeMs: 2, measurementAgeMs: 0,
 };
 
@@ -16,6 +16,19 @@ const gaps = [
 test.each(gaps)('a GPU reading with %j projects to a gap, never zero', patch => {
   expect(createRendererRuntimeState({ ...live, ...patch })).toMatchObject({
     gpuTimingAvailable: false, gpuTimeMs: null,
+  });
+});
+
+test('FPS freshness and GPU timing freshness remain independent (#55, INV-1)', () => {
+  expect(createRendererRuntimeState({ ...live, fpsAgeMs: 2001 })).toMatchObject({
+    fps: null,
+    gpuTimingAvailable: true,
+    gpuTimeMs: 2,
+  });
+  expect(createRendererRuntimeState({ ...live, measurementAgeMs: 2001 })).toMatchObject({
+    fps: 60,
+    gpuTimingAvailable: false,
+    gpuTimeMs: null,
   });
 });
 

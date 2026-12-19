@@ -8,7 +8,8 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../src/presets/preset.ts';
-import { DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
+import { configHash } from '../../src/core/measurement/configHash.ts';
+import { DEFAULT_VISUAL_EFFECTS, type VisualCapabilities } from '../../src/core/types/visual.ts';
 import type { RendererPort, RendererTarget } from '../../src/core/renderer/RendererPort.ts';
 import { FakeRenderer } from '../support/fakeRenderer.ts';
 
@@ -40,6 +41,46 @@ test('Studio edits record independent view snapshots without changing the preset
   assert.equal(fake.lastCameraPreset, 'closeup');
   assert.deepEqual(fake.lastConfig, DEFAULT_CONFIG);
   assert.deepEqual(port.getStatus(), before);
+});
+
+test('fake: optional capabilities and PNG capture stay independent of config, configHash and status (#159)', async () => {
+  const withoutOptional = new FakeRenderer({ actual: 'webgl2' });
+  assert.equal(withoutOptional.getVisualCapabilities, undefined);
+  assert.equal(withoutOptional.capturePng, undefined);
+
+  const capabilities: VisualCapabilities = {
+    bloom: true,
+    trails: true,
+    colorModes: ['solid', 'velocity', 'age'],
+    cameraPresets: ['orbit', 'top', 'side', 'closeup'],
+    pngCapture: true,
+  };
+  const fake = new FakeRenderer({
+    actual: 'webgpu',
+    running: true,
+    gpuTimingAvailable: false,
+    visualCapabilities: capabilities,
+    pngCapture: true,
+  });
+  const port: RendererPort = fake;
+  port.applyConfig(DEFAULT_CONFIG);
+  const hashBefore = await configHash(DEFAULT_CONFIG);
+  const statusBefore = port.getStatus();
+  const start = fake.calls.length;
+
+  assert.deepEqual(port.getVisualCapabilities?.(), capabilities);
+  const capture = await port.capturePng?.();
+  assert.equal(capture?.width, 1);
+  assert.equal(capture?.height, 1);
+  assert.ok(capture?.bytes instanceof Uint8Array);
+
+  assert.deepEqual(fake.calls.slice(start), [
+    { type: 'getVisualCapabilities' },
+    { type: 'capturePng' },
+  ]);
+  assert.deepEqual(fake.lastConfig, DEFAULT_CONFIG);
+  assert.equal(await configHash(fake.lastConfig!), hashBefore);
+  assert.deepEqual(port.getStatus(), statusBefore);
 });
 
 test('port contract: init reports the backend the engine ran, not the requested one', async () => {

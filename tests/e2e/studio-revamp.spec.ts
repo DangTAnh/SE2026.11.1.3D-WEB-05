@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
+import { configHash } from '../../src/core/measurement/configHash.ts';
 import { parsePresetDocument } from '../../src/presets/preset.ts';
 import { awaitingStudio } from '../support/studioDependency.ts';
 
@@ -122,6 +123,85 @@ test.describe('Studio UI with a controlled port (#139)', () => {
     await page.evaluate(() => window.uiTest.setStatus({ actual: 'webgl2', gpuTimingAvailable: false, gpuTimeMs: null }));
     await page.clock.runFor(500);
     await expect(path).not.toHaveAttribute('d');
+  });
+
+  test('shortcut opt-out persists across reloads while direct buttons remain usable', async ({ page }) => {
+    await page.locator('#studio-shortcuts').click();
+    const dialog = page.locator('#studio-help-dialog');
+    await expect(dialog).toBeVisible();
+    const optOut = page.locator('#studio-shortcuts-enabled');
+    await expect(optOut).toBeChecked();
+    await optOut.uncheck();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    await page.reload();
+    await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', 'ready');
+    expect(await page.evaluate(() => localStorage.getItem('particle-lab:studio-shortcuts'))).toBe('off');
+
+    await page.locator('body').focus();
+    for (const key of ['h', '2', ']']) await page.keyboard.press(key);
+    await expect(page.locator('#studio-hud')).toBeVisible();
+    await expect(page.locator('#mode-attractor')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#studio-inspector-toggle')).toHaveAttribute('aria-expanded', 'false');
+
+    await page.locator('#studio-hide-hud').click();
+    await expect(page.locator('#studio-hud')).toBeHidden();
+    await expect(page.locator('#studio-show-hud')).toBeVisible();
+    await page.locator('#studio-show-hud').click();
+    await expect(page.locator('#studio-hud')).toBeVisible();
+    await page.locator('#mode-vortex').click();
+    await expect(page.locator('#mode-vortex')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#studio-inspector-toggle').click();
+    await expect(page.locator('#studio-inspector-toggle')).toHaveAttribute('aria-expanded', 'true');
+
+    await page.locator('#studio-shortcuts').click();
+    await expect(dialog).toBeVisible();
+    await expect(optOut).not.toBeChecked();
+  });
+
+  test('UI visual effects and camera presets do not leak into exported Preset v2 or configHash', async ({ page }) => {
+    await page.evaluate(() => {
+      window.uiTest.port.getVisualCapabilities = () => ({
+        bloom: true,
+        trails: true,
+        colorModes: ['solid', 'velocity', 'age'],
+        cameraPresets: ['orbit', 'top', 'side', 'closeup'],
+        pngCapture: true,
+      });
+    });
+
+    await page.locator('#studio-inspector-toggle').click();
+    await page.locator('#studio-tab-visual').click();
+    await expect(page.locator('#bloomEnabled')).toBeEnabled();
+
+    const exportCurrent = async () => {
+      await page.locator('#studio-tab-presets').click();
+      const pending = page.waitForEvent('download');
+      await page.locator('#export-preset').click();
+      const download = await pending;
+      return parsePresetDocument(await readFile(await download.path(), 'utf8'));
+    };
+
+    const baseline = await exportCurrent();
+    const baselineHash = await configHash(baseline.config);
+
+    await page.locator('#studio-tab-visual').click();
+    await page.locator('#bloomEnabled').check();
+    await page.locator('#trailsEnabled').check();
+    await page.locator('#studio-color-mode').selectOption('age');
+    await page.locator('#studio-camera-preset').selectOption('closeup');
+
+    const calls = await page.evaluate(() => window.uiTest.port.calls);
+    expect(calls).toContainEqual({
+      type: 'applyVisualEffects',
+      fx: expect.objectContaining({ bloomEnabled: true, trailsEnabled: true, colorMode: 'age' }),
+    });
+    expect(calls).toContainEqual({ type: 'setCameraPreset', preset: 'closeup' });
+
+    const after = await exportCurrent();
+    expect(after.config).toEqual(baseline.config);
+    expect(await configHash(after.config)).toBe(baselineHash);
   });
 
   test('reduced-motion layout and accessible Inspector tabs @a11y', async ({ page, isMobile }) => {
