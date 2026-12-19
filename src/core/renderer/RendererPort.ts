@@ -11,9 +11,12 @@
  */
 import type { ActualBackend, BackendPreference } from '../types/backend.ts';
 import type { LabConfig } from '../types/config.ts';
+import type { CameraPreset, FrameCapture, VisualCapabilities, VisualEffectsState } from '../types/visual.ts';
 
 /** GPU timing older than this is stale and must not be reported as available. */
 export const MAX_GPU_MEASUREMENT_AGE_MS = 2_000;
+/** FPS expires after four nominal 500 ms reporting windows. */
+export const MAX_FPS_MEASUREMENT_AGE_MS = 2_000;
 
 export interface RendererTarget {
   width: number;
@@ -37,6 +40,14 @@ export interface RendererStatus {
   gpuTimingAvailable: boolean;
   measurementAgeMs: number | null;
   fps: number | null;
+  /**
+   * Monotonic age in milliseconds of the last valid FPS sample, independent
+   * of GPU timing `measurementAgeMs`. The sample is timestamped after CPU-side
+   * frame submission returns, without waiting for GPU frame completion.
+   * `null` means there is no valid FPS sample. An omitted or `undefined` age
+   * means freshness is unknown, and the UI does not display FPS as live.
+   */
+  fpsAgeMs?: number | null;
   gpuTimeMs: number | null;
 }
 
@@ -53,6 +64,33 @@ export interface RendererPort {
 
   /** Applies simulation parameters. Count changes rebuild and reseed particle buffers, so callers need not also reset. Safe to call while dragging. */
   applyConfig(config: Readonly<LabConfig>): void;
+
+  /**
+   * Applies runtime visual effects. Optional: a backend that cannot render an
+   * effect ignores that field rather than throwing. Not simulation config, so it
+   * never changes `configHash`.
+   */
+  applyVisualEffects?(fx: Readonly<VisualEffectsState>): void;
+
+  /** Moves the camera to a named view preset. Optional for adapters without camera control. */
+  setCameraPreset?(preset: CameraPreset): void;
+
+  /**
+   * Reports what this adapter can render on its current backend, including
+   * after a fallback, replacement or runtime recovery. Optional: a port without
+   * view features omits it, and `RendererSession` then reports the empty set.
+   */
+  getVisualCapabilities?(): VisualCapabilities;
+
+  /**
+   * Resolves with the PNG of the current frame, read after post-processing at
+   * drawing-buffer size. Never steps the simulation: a paused renderer still
+   * needs one redraw request. Repeated calls while one capture is pending
+   * resolve with that same capture. The promise rejects with `FrameCaptureError`
+   * (`cancelled`) when disposal, recovery or a replacement supersedes it, and
+   * there is no internal timeout — a hidden tab produces no frame.
+   */
+  capturePng?(): Promise<FrameCapture>;
 
   start(): void;
   pause(): void;

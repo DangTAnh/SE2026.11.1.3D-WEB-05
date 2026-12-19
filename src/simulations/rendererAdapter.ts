@@ -1,22 +1,23 @@
 import {
-  AdditiveBlending,
-  NormalBlending,
   Color,
   PerspectiveCamera,
   Sprite,
   Scene,
   Vector3,
 } from 'three/webgpu';
-import { PointsNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { WebGPURenderer } from 'three/webgpu';
 import type { ActualBackend } from '../core/types/backend.ts';
 import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererPort, type RendererStatus, type RendererTarget } from '../core/renderer/RendererPort.ts';
+import { DEFAULT_VISUAL_EFFECTS, type ColorMode, type VisualEffectsState } from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAttractorKernel } from './shared/attractorKernel.ts';
 import { createVortexKernel } from './shared/vortexKernel.ts';
 import { createParticleBuffers, type ParticleBuffers } from './shared/particleBuffers.ts';
+import { createParticleMaterial, type ParticleMaterial } from './shared/particleMaterial.ts';
 import { BackendUnavailableError, startBackend, type InitializedBackend } from './backend/fallback.ts';
 import { resolveFreshComputeTime } from './backend/gpuTiming.ts';
+import { FrameRate } from './backend/frameRate.ts';
 
 const MAX_FRAME_DELTA = 0.05;
 // At 60 FPS this samples about 6 times/second; the 2 s freshness window
@@ -64,9 +65,10 @@ export class ThreeRendererAdapter implements RendererPort {
   #camera: PerspectiveCamera | null = null;
   #controls: OrbitControls | null = null;
   #controlsRoot: EventTarget | null = null;
-  #material: PointsNodeMaterial | null = null;
+  #material: ParticleMaterial | null = null;
   #points: Sprite | null = null;
   #buffers: ParticleBuffers | null = null;
+  #colorMode: ColorMode = DEFAULT_VISUAL_EFFECTS.colorMode;
   #computeKernel: ComputeKernel | null = null;
   /** Kernels built for the current `#buffers`, one per mode, released with them. */
   #modeKernels: ModeKernels = new Map();
@@ -81,11 +83,11 @@ export class ThreeRendererAdapter implements RendererPort {
   #initializingRenderer: WebGPURenderer | null = null;
   #readyRenderer: WebGPURenderer | null = null;
   #running = false;
+  #needsRender = true;
+  #invalidateRender = (): void => { this.#needsRender = true; };
   #runningIntent = false;
   #disposed = false;
-  #fps = 0;
-  #fpsFrames = 0;
-  #fpsStartedAt = 0;
+  #frameRate = new FrameRate();
   #lastFrameAt = 0;
   #target: RendererTarget = { width: 1, height: 1, pixelRatio: 1 };
   #gpuTimingSupported = false;
@@ -440,8 +442,6 @@ export class ThreeRendererAdapter implements RendererPort {
       this.#running = this.#runningIntent;
       if (this.#running) {
         this.#lastFrameAt = 0;
-        this.#fpsFrames = 0;
-        this.#fpsStartedAt = performance.now();
       }
       this.#unavailableNotice?.remove();
       this.#unavailableNotice = null;
@@ -486,13 +486,26 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#config = cloneConfig(config);
     this.#updateUniforms();
     this.#updateAppearance(config, distanceChanged);
+    this.#invalidateRender();
 
     if (renderer && countChanged && this.#buffers) {
+      this.#frameRate.invalidate();
       this.#watchCompute(() => renderer.compute(this.#buffers!.initKernel), renderer);
     } else if (renderer && modeChanged) {
       this.#selectComputeKernel();
     }
   }
+  /**
+   * Applies the TV2 slice of the view state: the particle colour mode. Bloom and
+   * trails belong to the post-processing integration (#137) and are ignored here
+   * rather than throwing, as the port contract allows.
+   */
+  applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
+    this.#colorMode = fx.colorMode;
+    this.#material?.setColorMode(fx.colorMode);
+    this.#invalidateRender();
+  }
+
   start(): void {
     if (this.#disposed) return;
     if (this.#runtimeRecoveryInFlight) {
@@ -503,14 +516,15 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#runningIntent = true;
     this.#running = true;
     this.#lastFrameAt = 0;
-    this.#fpsFrames = 0;
-    this.#fpsStartedAt = performance.now();
+    this.#frameRate.invalidate();
   }
 
   pause(): void {
     this.#runningIntent = false;
     this.#running = false;
     this.#clearGpuTiming();
+    this.#frameRate.invalidate();
+    this.#invalidateRender();
   }
 
   resize(target: RendererTarget): void {
@@ -521,13 +535,16 @@ export class ThreeRendererAdapter implements RendererPort {
   reset(): void {
     if (!this.#renderer || this.#disposed) return;
     this.#clearGpuTiming();
+    this.#frameRate.invalidate();
     if (this.#buffers) this.#watchCompute(() => this.#renderer!.compute(this.#buffers!.initKernel), this.#renderer);
+    this.#invalidateRender();
   }
 
   getStatus(): RendererStatus {
+    const now = performance.now();
     const measurementAgeMs = this.#gpuTimeSampledAt === null
       ? null
-      : performance.now() - this.#gpuTimeSampledAt;
+      : now - this.#gpuTimeSampledAt;
     const gpuTimingAvailable = this.#gpuTimingAvailable
       && this.#gpuTimeMs !== null
       && measurementAgeMs !== null
@@ -540,7 +557,7 @@ export class ThreeRendererAdapter implements RendererPort {
       running: this.#running,
       gpuTimingAvailable,
       measurementAgeMs,
-      fps: this.#fps > 0 ? this.#fps : null,
+      ...this.#frameRate.status(now),
       gpuTimeMs: gpuTimingAvailable ? this.#gpuTimeMs : null,
     };
   }
@@ -568,6 +585,8 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#camera = camera;
     this.#controlsRoot = this.#canvas.getRootNode();
     this.#controls = new OrbitControls(camera, this.#canvas);
+    this.#controls.addEventListener('change', this.#invalidateRender);
+    this.#invalidateRender();
     this.#controls.minDistance = 5;
     this.#controls.maxDistance = 500;
     this.#updateAppearance(this.#config, true);
@@ -581,19 +600,12 @@ export class ThreeRendererAdapter implements RendererPort {
     if (!this.#renderer || !scene) throw new Error('Renderer scene is not initialized.');
 
     let buffers: ParticleBuffers | null = null;
-    let material: PointsNodeMaterial | null = null;
+    let material: ParticleMaterial | null = null;
     let points: Sprite | null = null;
     let computeKernel: ComputeKernel | null = null;
     try {
       buffers = createParticleBuffers(count);
-      material = new PointsNodeMaterial({
-        color: config.rendering.particleColor,
-        size: config.simulation.particleSize,
-        opacity: config.rendering.opacity,
-        transparent: config.rendering.opacity < 1 || config.rendering.additiveBlend,
-        blending: config.rendering.additiveBlend ? AdditiveBlending : NormalBlending,
-        positionNode: buffers.positions.toAttribute(),
-      });
+      material = createParticleMaterial(buffers, config, this.#colorMode);
       points = new Sprite(material);
       points.count = count;
       computeKernel = config.mode === 'attractor'
@@ -680,37 +692,24 @@ export class ThreeRendererAdapter implements RendererPort {
           if (!this.#watchCompute(() => renderer.compute(this.#computeKernel!), renderer, sampleGpuTime)) return;
         }
       }
-      this.#fpsFrames += 1;
-      const elapsed = time - this.#fpsStartedAt;
-      if (elapsed >= 500) {
-        this.#fps = (this.#fpsFrames * 1000) / elapsed;
-        this.#fpsFrames = 0;
-        this.#fpsStartedAt = time;
-      }
     }
 
     const controlsDelta = this.#lastFrameAt === 0 ? 0 : Math.min(MAX_FRAME_DELTA, Math.max(0, (time - this.#lastFrameAt) / 1000));
     this.#controls?.update(controlsDelta);
     this.#lastFrameAt = time;
-    renderer.render(scene, camera);
+    if (this.#running || this.#needsRender) {
+      this.#needsRender = false;
+      renderer.render(scene, camera);
+      if (this.#running && this.#renderer === renderer) {
+        this.#frameRate.recordFrame(time, performance.now());
+      }
+    }
   };
 
   #updateAppearance(config: Readonly<LabConfig>, distanceChanged: boolean): void {
     const { rendering, camera, simulation } = config;
     if (this.#scene) this.#scene.background = new Color(rendering.backgroundColor);
-    const material = this.#material;
-    if (material) {
-      material.color.set(rendering.particleColor);
-      material.size = simulation.particleSize;
-      material.opacity = rendering.opacity;
-      const transparent = rendering.opacity < 1 || rendering.additiveBlend;
-      const blending = rendering.additiveBlend ? AdditiveBlending : NormalBlending;
-      if (material.transparent !== transparent || material.blending !== blending) {
-        material.transparent = transparent;
-        material.blending = blending;
-        material.needsUpdate = true;
-      }
-    }
+    this.#material?.applyConfig(config);
     const controls = this.#controls;
     const view = this.#camera;
     if (!controls || !view) return;
@@ -729,6 +728,7 @@ export class ThreeRendererAdapter implements RendererPort {
   }
 
   #resize(): void {
+    this.#invalidateRender();
     this.#renderer?.setPixelRatio(this.#target.pixelRatio);
     this.#renderer?.setSize(this.#target.width, this.#target.height, false);
     if (this.#camera) {
@@ -737,7 +737,7 @@ export class ThreeRendererAdapter implements RendererPort {
     }
   }
 
-  #disposePipeline(material: PointsNodeMaterial | null, buffers: ParticleBuffers | null, kernels: ModeKernels): void {
+  #disposePipeline(material: ParticleMaterial | null, buffers: ParticleBuffers | null, kernels: ModeKernels): void {
     // Compute nodes first: their dispose releases renderer pipelines/programs
     // that still reference the attributes disposed below.
     for (const kernel of kernels.values()) kernel.dispose();
@@ -769,6 +769,7 @@ export class ThreeRendererAdapter implements RendererPort {
 
   #clearRendererState(): void {
     const controls = this.#controls;
+    controls?.removeEventListener('change', this.#invalidateRender);
     controls?.dispose();
     if (controls && this.#controlsRoot) {
       // Three r186.1 disconnect() recomputes canvas.getRootNode(). A session
@@ -796,9 +797,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#gpuTimingSupported = false;
     this.#clearGpuTiming();
     this.#computeFrames = 0;
-    this.#fps = 0;
-    this.#fpsFrames = 0;
-    this.#fpsStartedAt = 0;
+    this.#frameRate.invalidate();
     this.#lastFrameAt = 0;
   }
 

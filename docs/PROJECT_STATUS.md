@@ -1,5 +1,36 @@
 # PROJECT STATUS — 3D-WEB-05
 
+## 11/12/2026 — Issue #136 / TV2 shared TSL particle material
+
+- Source: [`src/simulations/shared/particleMaterial.ts`](../src/simulations/shared/particleMaterial.ts)
+  replaces the adapter's built-in points material with one TSL tree: radial glow,
+  live `colorMode` uniform (`solid`/`velocity`/`age`, no recompile) and a
+  lifecycle alpha envelope. `rendererAdapter.ts` applies the colour mode through
+  `applyVisualEffects`; bloom/trails remain #137 scope.
+- Local verification on `feat/136-particle-material` at the final working tree:
+  425 unit/integration PASS, both typechecks PASS, production build PASS.
+- Real-WebGL2 Chromium (SwiftShader) count-rebuild suite: 7 PASS / 2 WebGPU
+  capability SKIP, including the paused 65536-style rebuild and production-UI
+  preset import cases. The adapter cases read the rendered attribute back and
+  sample canvas pixels, so this is display evidence, not CPU-only proof.
+- Mobile `renderer-adapter` + `ui-port` suites: 10/10 PASS when run alone on this
+  host. The full `npm run test:e2e` run recorded 136 PASS / 25 capability SKIP
+  with one mobile `renderer-adapter` case failing only while tearing down a
+  1 FPS software-WebGL2 page (test body reached READY/WebGL2); the same case
+  passes in isolation. That is a slow-host teardown artifact, recorded rather
+  than hidden, and no timeout or assertion was changed.
+- Hardware WebGPU: `NOT_RUN`. This host exposes no WebGPU adapter; the WebGPU
+  E2E cases record a capability skip. Physical-GPU acceptance remains open and
+  is not implied by the WebGL2 evidence above.
+- First PR CI run was cancelled by the 30-minute job limit after the two
+  production-UI rebuild cases timed out; a paused-frame probe showed the first
+  fragment-stage version cost ~25% extra per frame at 65536 particles on software
+  WebGL2 (`1.18–1.27 s` vs `0.90–0.97 s` baseline). `4d0d641` resolves shade and
+  lifecycle alpha once per instance as vertex-stage varyings, restoring baseline
+  frame time and the `1.6m`/`1.8m` rebuild cases without changing any test. CI
+  [`48972162584`](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/48972162584)
+  at `4d0d641` passes: typechecks, 425 unit/integration tests, E2E and build.
+  WebGPU hardware remains `NOT_RUN`; merge still needs a human approval.
 ## 03/12/2026 — Release checkpoint after #70 (`dev` → `main`)
 
 - PR #70 merged on 27/11/2026. The deployed SHA is
