@@ -97,10 +97,16 @@ export function bindVisualControls(
     camera.disabled = views.length === 0;
     camera.value = preset;
     camera.title = views.includes(preset) ? 'Góc máy đặt sẵn' : unavailable;
-    capture.disabled = !supportsPng() || captureToken !== null;
+    capture.disabled = !supportsPng();
     capture.title = captureToken ? 'Đang tạo PNG…' : supportsPng() ? 'Xuất PNG' : unavailable;
-    if (captureToken) capture.setAttribute('aria-busy', 'true');
-    else capture.removeAttribute('aria-busy');
+    // Keep focus on the button during capture. The click handler guards repeat requests.
+    if (captureToken) {
+      capture.setAttribute('aria-busy', 'true');
+      capture.setAttribute('aria-disabled', 'true');
+    } else {
+      capture.removeAttribute('aria-busy');
+      capture.removeAttribute('aria-disabled');
+    }
 
     const missing = [
       !bloom && 'Bloom', !trails && 'vệt chuyển động',
