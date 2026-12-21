@@ -45,8 +45,25 @@ async function measure(page: Page): Promise<{ png: Buffer; light: number; lit: n
   return { png, ...result };
 }
 
+async function measureAdapterCapture(page: Page): Promise<{ width: number; height: number; lit: number }> {
+  return page.evaluate(async () => {
+    const capture = await window.fx.capturePng();
+    const image = await createImageBitmap(new Blob([Uint8Array.from(capture.bytes).buffer], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    image.close();
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let lit = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i]! > 15 || data[i + 1]! > 15 || data[i + 2]! > 15) lit += 1;
+    }
+    return { width: capture.width, height: capture.height, lit };
+  });
+}
+
 /** Runs, pauses, and measures the first paused frame and the settled one. */
-async function pauseAfterMotion(page: Page) {
+async function pauseAfterMotion(page: Page, captureAdapter = false) {
   const running = await page.evaluate(async () => {
     window.fx.start();
     await window.fx.animationFrames(30);
@@ -56,9 +73,10 @@ async function pauseAfterMotion(page: Page) {
     return status;
   });
   const paused = await measure(page);
+  const captured = captureAdapter ? await measureAdapterCapture(page) : undefined;
   await page.evaluate(() => window.fx.idle(10, 30_000));
   const settled = await measure(page);
-  return { running, paused, settled };
+  return { running, paused, settled, captured };
 }
 
 /** Pixels whose channels differ by at least 30 (summed) between two canvas screenshots. */
@@ -112,6 +130,9 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       test.setTimeout(90_000);
       const problems = collectProblems(page);
       const plain = await measure(page);
+      const captured = await measureAdapterCapture(page);
+      expect(captured).toMatchObject({ width: 640, height: 480 });
+      expect(captured.lit, 'adapter PNG must decode to a non-background rendered frame').toBeGreaterThan(100);
       const plainDraws = await page.evaluate(async () => {
         const before = window.fx.draws();
         window.fx.applyVisualEffects({});
@@ -171,7 +192,10 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       expect(crispChanged).toBeLessThan(50);
 
       await apply(page, { trailsEnabled: true, trailsDamping: 0.98 });
-      const trailPause = await pauseAfterMotion(page);
+      const trailPause = await pauseAfterMotion(page, true);
+      const trailCapture = trailPause.captured!;
+      expect(trailCapture).toMatchObject({ width: 640, height: 480 });
+      expect(trailCapture.lit, 'captured post-processed frame must contain rendered pixels').toBeGreaterThan(100);
       await info.attach(`${backend}-trails.png`, { body: trailPause.paused.png, contentType: 'image/png' });
       // The first paused frame still carries the after-image of the motion;
       // the adapter keeps drawing until it has faded into the still scene.

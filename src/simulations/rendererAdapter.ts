@@ -120,11 +120,12 @@ export class ThreeRendererAdapter implements RendererPort {
   #readyRenderer: WebGPURenderer | null = null;
   #running = false;
   #needsRender = true;
-  #onControlsChange = (): void => { this.#needsRender = true; };
+  #requestFrame = (): void => { this.#needsRender = true; };
+  #onControlsChange = (): void => { this.#requestFrame(); };
+  #onControlsEnd = (): void => { this.#invalidateRender(); };
   #invalidateRender = (): void => {
-    this.#needsRender = true;
-    // Do not restart settling on each OrbitControls damping event.
-    if (this.#postProcessing && this.#visualEffects.trailsEnabled && this.#settleFrames === 0) {
+    this.#requestFrame();
+    if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
       this.#settleFrames = trailSettleFrames(this.#visualEffects.trailsDamping);
     }
   };
@@ -602,7 +603,7 @@ export class ThreeRendererAdapter implements RendererPort {
     const promise = new Promise<FrameCapture>((resolve, reject) => {
       this.#capturePending = { resolve, reject, waiters: [] };
     });
-    this.#invalidateRender();
+    this.#requestFrame();
     return promise;
   }
 
@@ -687,6 +688,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#controls = new OrbitControls(camera, this.#canvas);
     this.#controls.addEventListener('change', this.#onControlsChange);
     this.#controls.addEventListener('start', this.#onControlsStart);
+    this.#controls.addEventListener('end', this.#onControlsEnd);
     this.#controls.enableDamping = true;
     this.#controls.dampingFactor = ORBIT_DAMPING_FACTOR;
     this.#invalidateRender();
@@ -1022,6 +1024,7 @@ export class ThreeRendererAdapter implements RendererPort {
     controls?.removeEventListener('change', this.#onControlsChange);
     this.#cancelCapture();
     controls?.removeEventListener('start', this.#onControlsStart);
+    controls?.removeEventListener('end', this.#onControlsEnd);
     this.#disposePostProcessing();
     this.#postProcessingFailed = false;
     this.#postProcessingAvailable = false;

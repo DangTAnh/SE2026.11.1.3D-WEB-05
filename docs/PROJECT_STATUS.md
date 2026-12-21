@@ -1,12 +1,12 @@
 # PROJECT STATUS — 3D-WEB-05
 
-## 18/12/2026 — Issue #137 / TV3 bloom, trails and camera presets (in review)
+## 18/12/2026 — Issue #137 / TV3 bloom, trails, capabilities and PNG capture (PR #161 update)
 
 - Source: `src/simulations/backend/postProcessing.ts` (TSL `RenderPipeline`:
   scene pass, `bloom`, `afterImage`), `src/simulations/backend/visualEffects.ts`
-  (sanitizing, settle frames, preset poses) and `rendererAdapter.ts`
-  (`applyVisualEffects`, `setCameraPreset`, OrbitControls damping). Stacked on
-  #153; capability reporting and PNG capture wait for the #159 contract.
+  (shared range rules, settle frames, preset poses) and `rendererAdapter.ts`
+  (`applyVisualEffects`, `setCameraPreset`, capability reporting and PNG capture).
+  The shared #160 visual contract is implemented by #162 in this PR.
 - Local Windows run on the branch: both typechecks and build PASS; 440
   unit/integration PASS. Full `npm run test:e2e` (headless Chromium, no retries):
   144 PASS / 40 capability SKIP / 2 FAIL. Both failures predate #137: the
@@ -19,8 +19,19 @@
   (SwiftShader). WebGL2 compute GPU timing stayed available with bloom and
   trails on (0.25 ms vs 0.31 ms plain); this WebGPU adapter has no timestamp
   query, so `gpuTimeMs` stays `null`.
-- Not proven: CI on the PR, mobile/physical-device visuals and performance cost
-  of the effects. Requirements acceptance still needs owner review.
+- Adapter unit coverage verifies live capabilities, PNG frame capture, coalesced
+  callers, cancellation, unavailable post-processing, and restarting trail
+  settling after OrbitControls ends. E2E decodes adapter PNG captures and checks
+  the paused bloom and trails frames contain rendered pixels.
+- Review follow-up on the current local tree: `npm run typecheck`,
+  `npm run typecheck:tests`, and `npm run build` PASS; `npm test` reports
+  467/467 PASS. The targeted E2E suite is `BLOCKED`: Vite reports a stale lock
+  for PID 15968 on port 4173, and that endpoint does not answer. No PR CI result
+  is claimed for this revision yet.
+- Hardware WebGPU and mobile/physical-device visuals and performance cost:
+  `NOT_RUN`. WebGPU E2E is skipped when Chromium reports no adapter; WebGL2
+  SwiftShader is software evidence. Requirements acceptance still needs owner
+  review and a human PR approval.
 
 ## 11/12/2026 — Issue #136 / TV2 shared TSL particle material
 

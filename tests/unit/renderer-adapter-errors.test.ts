@@ -112,11 +112,13 @@ vi.mock('three/webgpu', async () => {
       } };
     };
     readonly info = { frame: 0 };
+    readonly domElement: HTMLCanvasElement;
     readonly record: (typeof harness.instances)[number];
     _getFallback: ((error: unknown) => void) | null;
     onDeviceLost: (info: { api: string; message: string; reason: string | null; originalEvent: unknown }) => void = () => {};
 
     constructor(readonly options: { forceWebGL?: boolean; canvas?: HTMLCanvasElement }) {
+      this.domElement = options.canvas!;
       this.record = {
         forceWebGL: options.forceWebGL === true,
         canvas: options.canvas,
@@ -1181,10 +1183,10 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     vi.restoreAllMocks();
   });
 
-  async function setup() {
+  async function setup(canvas = makeCanvas()) {
     const config = cloneConfig(DEFAULT_CONFIG);
     config.simulation.particleCount = 1000;
-    const adapter = new ThreeRendererAdapter(makeCanvas(), config);
+    const adapter = new ThreeRendererAdapter(canvas, config);
     await adapter.init({ width: 640, height: 480, pixelRatio: 1 });
     const renderer = harness.instances.at(-1)!;
     let time = 1000;
@@ -1200,6 +1202,56 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     const before = renderer.renders;
     frame(); frame();
     expect(renderer.renders).toBe(before + 2);
+    expect(harness.postProcessing).toHaveLength(0);
+    adapter.dispose();
+  });
+
+  it('reports adapter capabilities and captures the rendered frame for coalesced callers', async () => {
+    const canvas = makeCanvas();
+    Object.assign(canvas, {
+      width: 640,
+      height: 480,
+      toDataURL: vi.fn(() => 'data:image/png;base64,iVBORw0KGgo='),
+    });
+    const { adapter, frame } = await setup(canvas);
+    expect(adapter.getVisualCapabilities()).toMatchObject({
+      bloom: true, trails: true, colorModes: ['solid', 'velocity', 'age'],
+      cameraPresets: ['orbit', 'top', 'side', 'closeup'], pngCapture: true,
+    });
+    const first = adapter.capturePng();
+    const second = adapter.capturePng();
+    frame();
+    const [a, b] = await Promise.all([first, second]);
+    expect(a).toEqual({ bytes: Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), width: 640, height: 480 });
+    expect(a).toBe(b);
+    expect(canvas.toDataURL).toHaveBeenCalledOnce();
+    adapter.dispose();
+  });
+
+  it('does not arm trail settling for a capture and cancels a pending capture on dispose', async () => {
+    const canvas = makeCanvas();
+    Object.assign(canvas, { width: 640, height: 480, toDataURL: vi.fn(() => 'data:image/png;base64,iVBORw0KGgo=') });
+    const { adapter, frame } = await setup(canvas);
+    adapter.applyVisualEffects(fx({ trailsEnabled: true }));
+    const { trailSettleFrames } = await import('../../src/simulations/backend/visualEffects.ts');
+    for (let i = 0; i < trailSettleFrames(0.92) + 1; i += 1) frame();
+    const renders = harness.postProcessing[0]!.renders;
+    const capture = adapter.capturePng();
+    frame();
+    await capture;
+    frame();
+    expect(harness.postProcessing[0]!.renders).toBe(renders + 1);
+
+    const pending = adapter.capturePng();
+    adapter.dispose();
+    await expect(pending).rejects.toMatchObject({ reason: 'cancelled' });
+  });
+
+  it('reports post-processing unavailable when the adapter probe fails', async () => {
+    const { adapter } = await setup();
+    harness.postProcessingBuildError = new Error('unsupported pass');
+    expect(adapter.getVisualCapabilities()).toMatchObject({ bloom: false, trails: false });
+    expect(adapter.getVisualCapabilities()).toMatchObject({ bloom: false, trails: false });
     expect(harness.postProcessing).toHaveLength(0);
     adapter.dispose();
   });
@@ -1235,13 +1287,13 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     const { adapter } = await setup();
     const material = (harness.scene!.children[0] as import('three').Sprite).material as ParticleMaterial;
     adapter.applyVisualEffects(fx({ trailsEnabled: true, trailsDamping: 0.5, colorMode: 'velocity' }));
-    expect(harness.postProcessing[0]!.fx.trailsDamping).toBe(0.8);
+    expect(harness.postProcessing[0]!.fx.trailsDamping).toBe(DEFAULT_VISUAL_EFFECTS.trailsDamping);
     expect(material.uniforms.colorMode.value).toBe(1);
 
     expect(() => adapter.applyVisualEffects(fx({
       trailsEnabled: true, trailsDamping: Number.NaN, bloomStrength: 9, colorMode: 'strobe' as 'solid',
     }))).not.toThrow();
-    expect(harness.postProcessing[0]!.updates.at(-1)).toMatchObject({ trailsDamping: 0.8, bloomStrength: 3, colorMode: 'velocity' });
+    expect(harness.postProcessing[0]!.updates.at(-1)).toMatchObject({ trailsDamping: DEFAULT_VISUAL_EFFECTS.trailsDamping, bloomStrength: 1, colorMode: 'velocity' });
     expect(material.uniforms.colorMode.value).toBe(1);
 
     // The kept colour mode, not the rejected one, reaches a rebuilt material.
@@ -1272,6 +1324,19 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     for (let i = 0; i < 20; i += 1) frame();
     // Bloom alone has no history: exactly one paused frame per edit.
     expect(bloom.renders).toBe(1);
+    adapter.dispose();
+  });
+
+  it('restarts the trail settle window after orbit controls finish damping', async () => {
+    const { adapter, frame } = await setup();
+    adapter.applyVisualEffects(fx({ trailsEnabled: true, trailsDamping: 0.9 }));
+    const trails = harness.postProcessing[0]!;
+    const { trailSettleFrames } = await import('../../src/simulations/backend/visualEffects.ts');
+    for (let i = 0; i < trailSettleFrames(0.9) + 2; i += 1) frame();
+    const before = trails.renders;
+    harness.controls.at(-1)!.dispatchEvent(new Event('end'));
+    for (let i = 0; i < trailSettleFrames(0.9) + 2; i += 1) frame();
+    expect(trails.renders - before).toBe(trailSettleFrames(0.9));
     adapter.dispose();
   });
 

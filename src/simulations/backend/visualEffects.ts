@@ -3,29 +3,23 @@
  * (#137). No `three`, no DOM: the adapter and unit tests share these rules.
  */
 import {
+  CAMERA_PRESETS,
   DEFAULT_VISUAL_EFFECTS,
+  VISUAL_EFFECT_RANGES,
   type CameraPreset,
   type ColorMode,
   type VisualEffectsState,
 } from '../../core/types/visual.ts';
 
-/** Inclusive ranges agreed in #135. Out-of-range values clamp; non-finite values keep the previous value. */
-export const VISUAL_EFFECT_RANGES = Object.freeze({
-  bloomStrength: [0, 3],
-  bloomRadius: [0, 1],
-  bloomThreshold: [0, 1],
-  trailsDamping: [0.8, 0.98],
-} as const);
+export { CAMERA_PRESETS, VISUAL_EFFECT_RANGES };
 
 const COLOR_MODES: readonly ColorMode[] = ['solid', 'velocity', 'age'];
-export const CAMERA_PRESETS: readonly CameraPreset[] = ['orbit', 'top', 'side', 'closeup'];
-
 type NumericEffect = keyof typeof VISUAL_EFFECT_RANGES;
 
 function clampEffect(key: NumericEffect, value: unknown, previous: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return previous;
-  const [min, max] = VISUAL_EFFECT_RANGES[key];
-  return Math.min(max, Math.max(min, value));
+  const { min, max } = VISUAL_EFFECT_RANGES[key];
+  return value < min || value > max ? previous : value;
 }
 
 /**
@@ -64,7 +58,7 @@ export function postProcessingKey(fx: Readonly<VisualEffectsState>): string {
  * `damping^n`; stop once it is below one 8-bit step.
  */
 export function trailSettleFrames(damping: number): number {
-  const [min, max] = VISUAL_EFFECT_RANGES.trailsDamping;
+  const { min, max } = VISUAL_EFFECT_RANGES.trailsDamping;
   const d = Math.min(max, Math.max(min, damping));
   return Math.ceil(Math.log(1 / 255) / Math.log(d)) + 1;
 }

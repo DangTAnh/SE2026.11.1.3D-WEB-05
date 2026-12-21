@@ -18,11 +18,12 @@ describe('visual effects rules (#137)', () => {
     expect(sanitized).not.toBe(state);
   });
 
-  it('clamps out-of-range numbers to the #135 ranges', () => {
+  it('keeps the previous number when a caller violates the shared ranges', () => {
+    const previous = { ...DEFAULT_VISUAL_EFFECTS, bloomStrength: 2, bloomRadius: 0.5, bloomThreshold: 0.6, trailsDamping: 0.9 };
     expect(sanitizeVisualEffects({
       ...DEFAULT_VISUAL_EFFECTS, bloomStrength: 9, bloomRadius: -1, bloomThreshold: 2, trailsDamping: 0.1,
-    })).toMatchObject({ bloomStrength: 3, bloomRadius: 0, bloomThreshold: 1, trailsDamping: 0.8 });
-    expect(sanitizeVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, trailsDamping: 1 }).trailsDamping).toBe(0.98);
+    }, previous)).toMatchObject({ bloomStrength: 2, bloomRadius: 0.5, bloomThreshold: 0.6, trailsDamping: 0.9 });
+    expect(sanitizeVisualEffects({ ...DEFAULT_VISUAL_EFFECTS, trailsDamping: 0.95 }, previous).trailsDamping).toBe(0.95);
   });
 
   it('keeps the previous value for non-finite numbers and unknown colour modes, and only accepts true booleans', () => {

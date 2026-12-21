@@ -13,7 +13,7 @@ import { WebGPURenderer, type Camera, type Object3D, type Scene } from 'three/we
 import { ThreeRendererAdapter } from '../../../src/simulations/rendererAdapter.ts';
 import { DEFAULT_CONFIG, cloneConfig, type LabConfig } from '../../../src/presets/preset.ts';
 import type { RendererStatus } from '../../../src/core/renderer/RendererPort.ts';
-import { DEFAULT_VISUAL_EFFECTS, type CameraPreset, type VisualEffectsState } from '../../../src/core/types/visual.ts';
+import { DEFAULT_VISUAL_EFFECTS, type CameraPreset, type FrameCapture, type VisualEffectsState } from '../../../src/core/types/visual.ts';
 
 export interface DrawCounts { sceneDraws: number; allDraws: number }
 
@@ -26,6 +26,7 @@ export interface VisualEffectsHarness {
   pause(): void;
   /** Resolves after the scene draw requested by the last edit. */
   presented(): Promise<void>;
+  capturePng(): Promise<FrameCapture>;
   animationFrames(n: number): Promise<void>;
   /** Waits until no scene draw happens for `quietFrames` animation frames. */
   idle(quietFrames?: number, timeoutMs?: number): Promise<number>;
@@ -103,6 +104,7 @@ window.fx = {
       await nextFrame();
     }
   },
+  capturePng: () => required().capturePng(),
   async animationFrames(n) {
     for (let i = 0; i < n; i += 1) await nextFrame();
   },
