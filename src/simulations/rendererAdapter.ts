@@ -8,7 +8,7 @@ import {
 import { WebGPURenderer } from 'three/webgpu';
 import type { ActualBackend } from '../core/types/backend.ts';
 import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererPort, type RendererStatus, type RendererTarget } from '../core/renderer/RendererPort.ts';
-import { DEFAULT_VISUAL_EFFECTS, type CameraPreset, type ColorMode, type VisualEffectsState } from '../core/types/visual.ts';
+import { CAMERA_PRESETS, DEFAULT_VISUAL_EFFECTS, EMPTY_VISUAL_CAPABILITIES, FrameCaptureError, type CameraPreset, type ColorMode, type FrameCapture, type VisualCapabilities, type VisualEffectsState } from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAttractorKernel } from './shared/attractorKernel.ts';
@@ -99,6 +99,8 @@ export class ThreeRendererAdapter implements RendererPort {
   #postProcessing: PostProcessing | null = null;
   /** Set when building or rendering post-processing failed on this renderer; cleared with it. */
   #postProcessingFailed = false;
+  #postProcessingAvailable = false;
+  #capturePending: { resolve: (capture: FrameCapture) => void; reject: (error: FrameCaptureError) => void; waiters: Array<{ resolve: (capture: FrameCapture) => void; reject: (error: FrameCaptureError) => void }> } | null = null;
   /** Paused frames still owed so an after-image converges on the still scene. */
   #settleFrames = 0;
   #cameraPreset: CameraPreset | null = null;
@@ -118,10 +120,11 @@ export class ThreeRendererAdapter implements RendererPort {
   #readyRenderer: WebGPURenderer | null = null;
   #running = false;
   #needsRender = true;
+  #onControlsChange = (): void => { this.#needsRender = true; };
   #invalidateRender = (): void => {
     this.#needsRender = true;
-    // Trails blend each frame with history; keep drawing until the residue is gone.
-    if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
+    // Do not restart settling on each OrbitControls damping event.
+    if (this.#postProcessing && this.#visualEffects.trailsEnabled && this.#settleFrames === 0) {
       this.#settleFrames = trailSettleFrames(this.#visualEffects.trailsDamping);
     }
   };
@@ -563,6 +566,46 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#beginCameraPreset(preset, true);
   }
 
+  getVisualCapabilities(): VisualCapabilities {
+    const renderer = this.#renderer;
+    if (this.#disposed || !renderer || !this.#readyRenderer || !this.#scene || !this.#camera) {
+      return EMPTY_VISUAL_CAPABILITIES;
+    }
+    if (!this.#postProcessingFailed && !this.#postProcessingAvailable) {
+      try {
+        const probe = createPostProcessing(renderer, this.#scene, this.#camera, {
+          ...this.#visualEffects, bloomEnabled: true, trailsEnabled: true,
+        });
+        probe.dispose();
+        this.#postProcessingAvailable = true;
+      } catch {
+        this.#postProcessingFailed = true;
+      }
+    }
+    return {
+      bloom: this.#postProcessingAvailable,
+      trails: this.#postProcessingAvailable,
+      colorModes: this.#material ? ['solid', 'velocity', 'age'] : [],
+      cameraPresets: this.#controls ? CAMERA_PRESETS : [],
+      pngCapture: typeof renderer.domElement.toDataURL === 'function',
+    };
+  }
+
+  capturePng(): Promise<FrameCapture> {
+    if (this.#disposed) return Promise.reject(new FrameCaptureError('cancelled'));
+    const renderer = this.#renderer;
+    if (!renderer || !this.#readyRenderer) return Promise.reject(new FrameCaptureError('unavailable'));
+    if (typeof renderer.domElement.toDataURL !== 'function') return Promise.reject(new FrameCaptureError('unsupported'));
+    if (this.#capturePending) return new Promise((resolve, reject) => {
+      this.#capturePending!.waiters.push({ resolve, reject });
+    });
+    const promise = new Promise<FrameCapture>((resolve, reject) => {
+      this.#capturePending = { resolve, reject, waiters: [] };
+    });
+    this.#invalidateRender();
+    return promise;
+  }
+
   start(): void {
     if (this.#disposed) return;
     if (this.#runtimeRecoveryInFlight) {
@@ -642,7 +685,7 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#camera = camera;
     this.#controlsRoot = this.#canvas.getRootNode();
     this.#controls = new OrbitControls(camera, this.#canvas);
-    this.#controls.addEventListener('change', this.#invalidateRender);
+    this.#controls.addEventListener('change', this.#onControlsChange);
     this.#controls.addEventListener('start', this.#onControlsStart);
     this.#controls.enableDamping = true;
     this.#controls.dampingFactor = ORBIT_DAMPING_FACTOR;
@@ -680,7 +723,9 @@ export class ThreeRendererAdapter implements RendererPort {
     if (!renderer || !scene || !camera) return;
     try {
       this.#postProcessing = createPostProcessing(renderer, scene, camera, fx);
+      this.#postProcessingAvailable = true;
     } catch (error) {
+      this.#postProcessingAvailable = false;
       this.#failPostProcessing(error);
     }
   }
@@ -695,6 +740,7 @@ export class ThreeRendererAdapter implements RendererPort {
   /** Falls back to direct rendering for the rest of this renderer's life. */
   #failPostProcessing(error: unknown): void {
     this.#postProcessingFailed = true;
+    this.#postProcessingAvailable = false;
     this.#disposePostProcessing();
     console.warn('Post-processing is unavailable on this renderer; drawing without bloom/trails.', error);
   }
@@ -704,12 +750,44 @@ export class ThreeRendererAdapter implements RendererPort {
     if (postProcessing) {
       try {
         postProcessing.render();
+        this.#resolveCapture(renderer);
         return;
       } catch (error) {
         this.#failPostProcessing(error);
       }
     }
     renderer.render(scene, camera);
+    this.#resolveCapture(renderer);
+  }
+
+  #resolveCapture(renderer: WebGPURenderer): void {
+    const pending = this.#capturePending;
+    if (!pending || this.#renderer !== renderer) return;
+    this.#capturePending = null;
+    try {
+      const dataUrl = renderer.domElement.toDataURL('image/png');
+      const comma = dataUrl.indexOf(',');
+      if (comma < 0 || !dataUrl.startsWith('data:image/png;base64,')) throw new Error('Invalid PNG data URL');
+      const binary = atob(dataUrl.slice(comma + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const capture = { bytes, width: renderer.domElement.width, height: renderer.domElement.height };
+      pending.resolve(capture);
+      for (const waiter of pending.waiters) waiter.resolve(capture);
+    } catch {
+      const error = new FrameCaptureError('unavailable');
+      pending.reject(error);
+      for (const waiter of pending.waiters) waiter.reject(error);
+    }
+  }
+
+  #cancelCapture(): void {
+    const pending = this.#capturePending;
+    this.#capturePending = null;
+    if (!pending) return;
+    const error = new FrameCaptureError('cancelled');
+    pending.reject(error);
+    for (const waiter of pending.waiters) waiter.reject(error);
   }
 
   #beginCameraPreset(preset: CameraPreset, animate: boolean): void {
@@ -941,10 +1019,12 @@ export class ThreeRendererAdapter implements RendererPort {
 
   #clearRendererState(): void {
     const controls = this.#controls;
-    controls?.removeEventListener('change', this.#invalidateRender);
+    controls?.removeEventListener('change', this.#onControlsChange);
+    this.#cancelCapture();
     controls?.removeEventListener('start', this.#onControlsStart);
     this.#disposePostProcessing();
     this.#postProcessingFailed = false;
+    this.#postProcessingAvailable = false;
     this.#cameraTween = null;
     controls?.dispose();
     if (controls && this.#controlsRoot) {
