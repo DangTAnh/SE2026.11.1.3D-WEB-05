@@ -1,5 +1,13 @@
 import type { RendererPort, RendererStatus, RendererTarget } from '../core/renderer/RendererPort.ts';
 import type { ActualBackend, BackendPreference } from '../core/types/backend.ts';
+import {
+  EMPTY_VISUAL_CAPABILITIES,
+  FrameCaptureError,
+  type CameraPreset,
+  type FrameCapture,
+  type VisualCapabilities,
+  type VisualEffectsState,
+} from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import type { BackendSwitchResult, RendererCandidate } from './backendSwitch.ts';
 
@@ -13,6 +21,8 @@ export class RendererSession implements RendererPort {
   #generation = 0;
   #disposed = false;
   #runIntent = false;
+  #visualEffects: Readonly<VisualEffectsState> | null = null;
+  #cameraPreset: CameraPreset | null = null;
   #target: RendererTarget = { width: 1, height: 1, pixelRatio: 1 };
 
   constructor(
@@ -53,6 +63,8 @@ export class RendererSession implements RendererPort {
       if (!isCurrent()) return result('superseded');
       candidate.port.pause();
       candidate.port.applyConfig({ ...cloneConfig(this.#config), backendPreference: requested });
+      if (this.#visualEffects) candidate.port.applyVisualEffects?.(this.#visualEffects);
+      if (this.#cameraPreset) candidate.port.setCameraPreset?.(this.#cameraPreset);
       candidate.port.resize?.(this.#target);
       if (actual === 'unavailable' || candidate.port.getStatus().actual !== actual) return result('failed');
       // Candidate initialization is paused. Stop the old simulation before starting
@@ -90,6 +102,48 @@ export class RendererSession implements RendererPort {
     if (this.#disposed) return;
     this.#active?.port.applyConfig(config);
     this.#config = cloneConfig(config);
+  }
+
+  /** Forwards the latest view state; the cache commits only after the active port accepts it. */
+  applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
+    if (this.#disposed) return;
+    const snapshot = Object.freeze({ ...fx });
+    this.#active?.port.applyVisualEffects?.(snapshot);
+    this.#visualEffects = snapshot;
+  }
+
+  /** Forwards the latest preset; the cache commits only after the active port accepts it. */
+  setCameraPreset(preset: CameraPreset): void {
+    if (this.#disposed) return;
+    this.#active?.port.setCameraPreset?.(preset);
+    this.#cameraPreset = preset;
+  }
+
+  /**
+   * Capabilities of the renderer that is actually visible. While a replacement
+   * is staged the active port answers, because its surface is still on screen;
+   * the caller re-reads after the status backend changes.
+   */
+  getVisualCapabilities(): VisualCapabilities {
+    if (this.#disposed) return EMPTY_VISUAL_CAPABILITIES;
+    return this.#active?.port.getVisualCapabilities?.() ?? EMPTY_VISUAL_CAPABILITIES;
+  }
+
+  /**
+   * Captures the visible frame. A pending replacement does not redirect the
+   * request: the old adapter still owns the screen, and it rejects the capture
+   * with `cancelled` when it is disposed at commit.
+   */
+  capturePng(): Promise<FrameCapture> {
+    if (this.#disposed) return Promise.reject(new FrameCaptureError('cancelled'));
+    const port = this.#active?.port;
+    if (!port) return Promise.reject(new FrameCaptureError('unavailable'));
+    if (!port.capturePng) return Promise.reject(new FrameCaptureError('unsupported'));
+    try {
+      return port.capturePng();
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   start(): void {

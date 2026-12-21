@@ -25,6 +25,7 @@ Related documents: [`ui-requirements.md`](01-requirements/ui-requirements.md),
 |---|---|---|
 | Renderer contract | Typed port implemented by ThreeRendererAdapter; UI consumes the injected port | [`src/core/renderer/RendererPort.ts`](../src/core/renderer/RendererPort.ts) |
 | Backend identity types | Implemented (types only) | [`src/core/types/backend.ts`](../src/core/types/backend.ts) |
+| Shared config contract (`LabConfig`, `SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig`) | Implemented (types and frozen defaults); re-exported by `src/presets/preset.ts` | [`src/core/types/config.ts`](../src/core/types/config.ts) |
 | Perf sample shape (`PerformanceSnapshot`) | Implemented (type only) | [`src/core/types/measurement.ts`](../src/core/types/measurement.ts) |
 | Benchmark config identity (`configHash`) | Implemented | [`src/core/measurement/configHash.ts`](../src/core/measurement/configHash.ts) |
 | Preset domain (parse/serialize) | Implemented, client-side only | [`src/presets/preset.ts`](../src/presets/preset.ts) |
@@ -35,6 +36,7 @@ Related documents: [`ui-requirements.md`](01-requirements/ui-requirements.md),
 | Renderer adapter (one, backend-flagged) | #12 and #13 source merged through #39/#40; Issue #52 adds one runtime WebGPU-to-WebGL2 recovery attempt; real GPU loss acceptance remains pending | `src/simulations/rendererAdapter.ts` |
 | Composition root | Implemented; initializes the adapter before mounting the port-consuming UI | [`src/main.ts`](../src/main.ts), [`src/composition.ts`](../src/composition.ts) |
 | Simulation: CPU reference + shared TSL buffers/kernels | Source merged in #21/#35; WebGL2 readback parity passed (#50, SwiftShader), WebGPU adapter NOT_RUN | `src/simulations/simulation.ts`, `src/simulations/shared/` |
+| Shared particle material (Issue #136) | One TSL material tree for both backends: radial glow, live `colorMode` uniforms, lifecycle envelope. WebGL2 Chromium shader/render PASS; hardware WebGPU NOT_RUN | [`src/simulations/shared/particleMaterial.ts`](../src/simulations/shared/particleMaterial.ts) |
 | Perf collector | RendererPort frame sampler implemented; warm-up and cadence are configured by caller | [`src/perf/collector.ts`](../src/perf/collector.ts) |
 | Server, auth, persistence | **Out of scope for this repo** | — |
 
@@ -61,14 +63,13 @@ flowchart LR
   UI["src/ui"] --> PORT["src/core/renderer<br/>RendererPort"]
   UI --> PRESET["src/presets"]
   PORT --> TYPES["src/core/types"]
-  PORT -. "type only: LabConfig" .-> PRESET
   SIM["src/simulations/simulation.ts"] --> PORT
   RND["src/simulations/rendererAdapter.ts"] --> PORT
   PERF["src/perf"] --> PORT
 ```
 
-Solid arrows are runtime dependencies; the dotted arrow is type-only. Arrows
-never point back toward `src/ui`.
+Solid arrows are runtime dependencies. Arrows never point back toward
+`src/ui`.
 
 Rules:
 
@@ -76,9 +77,11 @@ Rules:
    may reference each other (`measurement.ts` type-imports `ActualBackend` from
    `./backend.ts`), but not another layer or a package.
 2. `src/core/renderer/` may import types only from outside its own layer. Runtime
-   imports stay inside `src/core/renderer/` or come from `src/core/types/`; the
-   only outward dependency is the type-only `LabConfig` edge to `src/presets/`.
-   No DOM, no `three`, no network.
+   imports stay inside `src/core/renderer/` or come from `src/core/types/`; it
+   has no outward dependency. The shared config types (`LabConfig`,
+   `SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig`) live in
+   `src/core/types/config.ts`, and `src/presets/preset.ts` re-exports them. No
+   DOM, no `three`, no network.
 3. `src/simulations/*` may import `src/core/`; **never** the reverse.
 4. `src/ui/` may not import `src/simulations/*` directly — only `RendererPort`.
 5. `src/presets/` may not import `src/ui/`.
@@ -166,6 +169,10 @@ environment.
 ```ts
 init(target: RendererTarget): Promise<ActualBackend>
 applyConfig(config: Readonly<LabConfig>): void
+applyVisualEffects?(fx: Readonly<VisualEffectsState>): void
+setCameraPreset?(preset: CameraPreset): void
+getVisualCapabilities?(): VisualCapabilities
+capturePng?(): Promise<FrameCapture>
 start() / pause() / reset()
 getStatus(): RendererStatus
 dispose(): void
@@ -190,6 +197,55 @@ When a real backend is added, `ThreeRendererAdapter` will be **one** class with 
 backend flag (`forceWebGL`), not two classes: `three/webgpu` selects the backend
 at construction and exposes `renderer.backend.isWebGPUBackend`. Two classes
 would duplicate the same TSL material tree.
+
+**Visual effects and camera presets (Issue #135).**
+`src/core/types/visual.ts` is the leaf contract for runtime view state:
+`ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS` and `CameraPreset`.
+It imports nothing and the preset domain must not import it. These values are
+view state, not simulation config: they never enter `LabConfig`, the Preset v2
+schema or `configHash`, and preset documents do not persist them.
+
+`RendererPort` gains two optional methods, `applyVisualEffects?` and
+`setCameraPreset?`. Optional means existing ports, fakes and adapters compile
+unchanged, and a backend that cannot render an effect ignores that field instead
+of throwing. `RendererSession` forwards both calls to the active port, caches
+the latest values, and re-applies them to a replacement candidate right after
+`applyConfig` and before `commit()`, so a backend switch (#54) keeps the user's
+view state. Adapter-side runtime recovery (#52) re-applies the state it already
+holds.
+
+**Capabilities and frame capture (Issue #159).**
+`RendererPort` gains two more optional methods, `getVisualCapabilities?()` and
+`capturePng?()`. Both are additive, so a port without them compiles unchanged.
+
+- `VisualCapabilities` describes what the **running** backend actually enabled,
+  not what was asked for: `bloom`, `trails`, `colorModes`, `cameraPresets`,
+  `pngCapture`. An adapter reports `false`/empty for anything its current
+  backend could not enable, and re-reads after fallback, replacement and
+  recovery. The session returns the active port's answer while a replacement is
+  staged, and `EMPTY_VISUAL_CAPABILITIES` when no renderer or a disposed one is
+  in place. The UI compares this with the state it set to show "saved but off on
+  this backend" instead of claiming the effect is running.
+- `VISUAL_EFFECT_RANGES` and `DEFAULT_VISUAL_EFFECTS` are the single source for
+  the four numeric controls (strength 0–3/0.05, radius 0–1/0.01, threshold
+  0–1/0.01, damping 0.80–0.98/0.01). The UI is the only writer; an out-of-range
+  value is a caller bug, not something an adapter clamps.
+- `capturePng()` resolves with `{ bytes: Uint8Array; width; height }` for the
+  visible frame at drawing-buffer size, read after post-processing. It never
+  steps the simulation: a paused renderer is redrawn without compute. Repeated
+  calls while one capture is pending resolve with that same capture. The
+  adapter rejects with `FrameCaptureError` (`cancelled`) when disposal,
+  recovery or a replacement supersedes the request, and there is no internal
+  timeout because a hidden tab produces no frame. `Uint8Array` keeps `src/core`
+  free of DOM types; the UI owns the Blob and its URL.
+- The session rejects a capture with `FrameCaptureError` before it reaches an
+  adapter: `unavailable` with no renderer, `unsupported` when the port omits
+  `capturePng`, `cancelled` after disposal.
+- **Reset** stays a simulation reseed: it keeps visual effects and the camera
+  preset. **Restore Defaults** returns everything the user sees, so it also
+  applies `DEFAULT_VISUAL_EFFECTS` and `DEFAULT_CAMERA_PRESET` (`'orbit'`).
+  Both values remain runtime view state, outside `LabConfig`, Preset v2 and
+  `configHash`.
 
 ### 4.1 Who owns each contract
 
@@ -223,7 +279,9 @@ composition/lifecycle change requires TV1/TV3 review before merge.
 |---|---|---|---|---|
 | `RendererPort`, `RendererStatus` | `src/core/renderer/RendererPort.ts` | TV1 | UI, perf, both renderers | TV1 |
 | `ActualBackend`, `BackendPreference` | `src/core/types/backend.ts` | TV1 | renderer, perf, UI | TV1 |
-| `LabConfig`, preset JSON v2 | `src/presets/preset.ts` | TV4 | UI, renderer, future server | TV4 |
+| `LabConfig`, `SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig` | `src/core/types/config.ts` | TV1 | UI, renderer, presets, future server | TV1 |
+| `ColorMode`, `VisualEffectsState`, `DEFAULT_VISUAL_EFFECTS`, `CameraPreset`, `VisualCapabilities`, `VISUAL_EFFECT_RANGES`, `FrameCapture`, `FrameCaptureError` | `src/core/types/visual.ts` | TV1 | UI, renderer, session | TV1 |
+| Preset JSON v2 | `src/presets/preset.ts` | TV4 | UI, future server | TV4 |
 | `PerformanceSnapshot`, `configHash` | `src/core/types/measurement.ts`, `src/core/measurement/configHash.ts` | TV1 | TV5, ingestion | TV1 |
 
 A contract changes only with its owner's review. Consumers adapt; the contract
@@ -332,17 +390,21 @@ reviewing benchmark reproducibility and tests; agent review is supplemental.
 | D-02 | Domain module touches the DOM (`downloadPreset`) | `src/presets/preset.ts` |
 | D-03 | Unchecked cast from a DOM value into `LabConfig` | `src/ui/controls/controlBindings.ts` |
 | D-05 | `serializePreset` re-parses its own output to self-validate | `src/presets/preset.ts` |
-| D-06 | `RendererPort` depends on `src/presets` for the `LabConfig` type | `src/core/renderer/RendererPort.ts` |
-| D-07 | UI injection API is available; TV1 supplies the initialized port from main. Live-status source merged in #33; remaining acceptance is tracked in #14 | `src/main.ts`, `src/ui/overlays/statusOverlay.ts` |
-
-D-06 disappears once the config types move into `src/core/types/`; that change
-needs TV4's agreement because `src/presets/` is theirs.
+D-06 was resolved by #118: the shared config types (`LabConfig`,
+`SimulationMode`, `DEFAULT_CONFIG`, `cloneConfig`) moved to
+`src/core/types/config.ts` and `src/presets/preset.ts` re-exports them, so
+`RendererPort` no longer reaches into `src/presets/`. The ID is not reused.
 
 D-01 was resolved by the adapter and composition-root work in #12/#15.
 
 D-04 was resolved by #33: the UI now renders `backendLabel` from
 `RendererStatus.actual` in `src/ui/state/runtimeState.ts`, and no Canvas 2D or
 mockup label remains. The ID is not reused.
+
+D-07 is retired: the composition root injects the initialized port into the UI
+(`src/main.ts`), and the live-status acceptance it pointed at closed with #14 on
+29/10/2026 after #33 merged. There is no open work left under that ID, and it is
+not reused.
 
 D-08 is retired: a changed `backendPreference` applies on the next `init()`
 (§4). The ID is not reused.
