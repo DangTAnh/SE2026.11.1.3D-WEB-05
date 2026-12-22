@@ -160,7 +160,7 @@ test.describe('Studio UI with a controlled port (#139)', () => {
     await expect(optOut).not.toBeChecked();
   });
 
-  test('UI visual effects and camera presets do not leak into exported Preset v2 or configHash', async ({ page }) => {
+  test('visual effects and camera presets leave the live config and preset export unchanged', async ({ page }) => {
     await page.evaluate(() => {
       window.uiTest.port.getVisualCapabilities = () => ({
         bloom: true,
@@ -185,6 +185,12 @@ test.describe('Studio UI with a controlled port (#139)', () => {
 
     const baseline = await exportCurrent();
     const baselineHash = await configHash(baseline.config);
+    const baselineRuntime = await page.evaluate(() => ({
+      config: window.uiTest.port.lastConfig,
+      callCount: window.uiTest.port.calls.length,
+    }));
+    if (!baselineRuntime.config) throw new Error('Expected a live renderer config before changing the view');
+    const baselineRuntimeHash = await configHash(baselineRuntime.config);
 
     await page.locator('#studio-tab-visual').click();
     await page.locator('#bloomEnabled').check();
@@ -192,12 +198,19 @@ test.describe('Studio UI with a controlled port (#139)', () => {
     await page.locator('#studio-color-mode').selectOption('age');
     await page.locator('#studio-camera-preset').selectOption('closeup');
 
-    const calls = await page.evaluate(() => window.uiTest.port.calls);
+    const { config: runtimeConfig, calls } = await page.evaluate(callCount => ({
+      config: window.uiTest.port.lastConfig,
+      calls: window.uiTest.port.calls.slice(callCount),
+    }), baselineRuntime.callCount);
+    expect(calls.filter(call => call.type === 'applyConfig')).toEqual([]);
     expect(calls).toContainEqual({
       type: 'applyVisualEffects',
       fx: expect.objectContaining({ bloomEnabled: true, trailsEnabled: true, colorMode: 'age' }),
     });
     expect(calls).toContainEqual({ type: 'setCameraPreset', preset: 'closeup' });
+    if (!runtimeConfig) throw new Error('Expected the live renderer config to survive view changes');
+    expect(runtimeConfig).toEqual(baselineRuntime.config);
+    expect(await configHash(runtimeConfig)).toBe(baselineRuntimeHash);
 
     const after = await exportCurrent();
     expect(after.config).toEqual(baseline.config);
