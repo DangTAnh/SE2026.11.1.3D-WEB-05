@@ -25,9 +25,12 @@
   the paused bloom and trails frames contain rendered pixels.
 - Review follow-up on the current local tree: `npm run typecheck`,
   `npm run typecheck:tests`, and `npm run build` PASS; `npm test` reports
-  467/467 PASS. The targeted E2E suite is `BLOCKED`: Vite reports a stale lock
-  for PID 15968 on port 4173, and that endpoint does not answer. No PR CI result
-  is claimed for this revision yet.
+  467/467 PASS. On the pushed review head, CI's visual-effects trails E2E hit
+  the fixture's 30 s idle deadline after pausing at damping 0.98; the same
+  adapter needs 36.8 s on local software WebGL2. The trails pause helper now
+  allows 60 s for that evidence while keeping the pixel assertions and 90 s
+  test deadline. Targeted desktop WebGL2 trails E2E: PASS (36.8 s); WebGPU:
+  capability SKIP. Full CI for this follow-up is pending.
 - Hardware WebGPU and mobile/physical-device visuals and performance cost:
   `NOT_RUN`. WebGPU E2E is skipped when Chromium reports no adapter; WebGL2
   SwiftShader is software evidence. Requirements acceptance still needs owner

@@ -63,7 +63,7 @@ async function measureAdapterCapture(page: Page): Promise<{ width: number; heigh
 }
 
 /** Runs, pauses, and measures the first paused frame and the settled one. */
-async function pauseAfterMotion(page: Page, captureAdapter = false) {
+async function pauseAfterMotion(page: Page, captureAdapter = false, settleTimeoutMs = 30_000) {
   const running = await page.evaluate(async () => {
     window.fx.start();
     await window.fx.animationFrames(30);
@@ -74,7 +74,7 @@ async function pauseAfterMotion(page: Page, captureAdapter = false) {
   });
   const paused = await measure(page);
   const captured = captureAdapter ? await measureAdapterCapture(page) : undefined;
-  await page.evaluate(() => window.fx.idle(10, 30_000));
+  await page.evaluate(timeoutMs => window.fx.idle(10, timeoutMs), settleTimeoutMs);
   const settled = await measure(page);
   return { running, paused, settled, captured };
 }
@@ -192,7 +192,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       expect(crispChanged).toBeLessThan(50);
 
       await apply(page, { trailsEnabled: true, trailsDamping: 0.98 });
-      const trailPause = await pauseAfterMotion(page, true);
+      const trailPause = await pauseAfterMotion(page, true, 60_000);
       const trailCapture = trailPause.captured!;
       expect(trailCapture).toMatchObject({ width: 640, height: 480 });
       expect(trailCapture.lit, 'captured post-processed frame must contain rendered pixels').toBeGreaterThan(100);
