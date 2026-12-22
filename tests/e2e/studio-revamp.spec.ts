@@ -3,7 +3,6 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 import { configHash } from '../../src/core/measurement/configHash.ts';
 import { parsePresetDocument } from '../../src/presets/preset.ts';
-import { awaitingStudio } from '../support/studioDependency.ts';
 
 // FakeRenderer exercises the UI, never GPU output. See studio-material.spec.ts.
 const test = base.extend({
@@ -17,7 +16,6 @@ const test = base.extend({
 });
 
 test.describe('Studio UI with a controlled port (#139)', () => {
-  test.skip(awaitingStudio, 'BLOCKED on #138 / PR #143 reaching dev');
   test.beforeEach(async ({ page, isMobile }) => {
     await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion: 'reduce' });

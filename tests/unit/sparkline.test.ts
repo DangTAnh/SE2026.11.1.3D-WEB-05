@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
+import { createSparkline } from '../../src/ui/overlays/sparkline.ts';
 import { createRendererRuntimeState } from '../../src/ui/state/runtimeState.ts';
 import type { RendererStatus } from '../../src/core/renderer/RendererPort.ts';
-import { awaitingStudio } from '../support/studioDependency.ts';
 
 const live: RendererStatus = {
   actual: 'webgl2', requested: 'auto', running: true, fps: 60, fpsAgeMs: 0,
@@ -33,19 +33,13 @@ test('FPS freshness and GPU timing freshness remain independent (#55, INV-1)', (
 });
 
 // Minimal SVG attribute sink. Exercise the actual generator without a DOM shim.
-async function chart() {
-  const path = '../../src/ui/overlays/sparkline.ts';
-  const { createSparkline }: {
-    createSparkline(path: Pick<SVGPathElement, 'setAttribute' | 'removeAttribute'>, span: number): {
-      sample(value: number | null): void;
-      clear(): void;
-    };
-  } = await import(path);
+function chart() {
   const attributes = new Map<string, string>();
-  const history = createSparkline({
+  const path: Pick<SVGPathElement, 'setAttribute' | 'removeAttribute'> = {
     setAttribute: (name: string, value: string) => attributes.set(name, value),
     removeAttribute: (name: string) => attributes.delete(name),
-  }, 0.1);
+  };
+  const history = createSparkline(path as SVGPathElement, 0.1);
   return {
     sample: (value: number | null) => history.sample(value),
     clear: () => history.clear(),
@@ -56,8 +50,8 @@ async function chart() {
   };
 }
 
-test.skipIf(awaitingStudio)('Studio keeps 60 time slots including missing polls and evicts the oldest value', async () => {
-  const graph = await chart();
+test('Studio keeps 60 time slots including missing polls and evicts the oldest value', () => {
+  const graph = chart();
   graph.sample(100);
   for (let i = 1; i < 60; i++) graph.sample(2);
   expect(graph.points()).toHaveLength(60);
@@ -76,8 +70,8 @@ test.skipIf(awaitingStudio)('Studio keeps 60 time slots including missing polls 
   expect(graph.data()).toBeUndefined();
 });
 
-test.skipIf(awaitingStudio)('Studio starts a new segment after a gap without pulling the scale towards zero', async () => {
-  const graph = await chart();
+test('Studio starts a new segment after a gap without pulling the scale towards zero', () => {
+  const graph = chart();
   graph.sample(2);
   graph.sample(2);
   const baseline = graph.points()[0].y;

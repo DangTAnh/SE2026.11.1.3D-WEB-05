@@ -1,10 +1,8 @@
 import { expect, test } from 'vitest';
-import { parsePresetDocument, serializePresetDocument, type PresetDocument } from '../../src/presets/preset.ts';
-import { awaitingStudio } from '../support/studioDependency.ts';
+import { SHOWCASE_PRESETS } from '../../src/presets/gallery.ts';
+import { parsePresetDocument, serializePresetDocument } from '../../src/presets/preset.ts';
 
-test.skipIf(awaitingStudio)('every Studio showcase is a distinct, strictly round-trippable v2 document (#138)', async () => {
-  const path = '../../src/presets/gallery.ts';
-  const { SHOWCASE_PRESETS }: { SHOWCASE_PRESETS: { document: PresetDocument }[] } = await import(path);
+test('every Studio showcase is a distinct, strictly round-trippable v2 document (#138)', () => {
   const names = new Set<string>();
   for (const { document } of SHOWCASE_PRESETS) {
     const name = document.name?.trim() ?? '';

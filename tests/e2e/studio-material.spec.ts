@@ -79,17 +79,11 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       const restored = await frame(page, { colorMode: 'solid' });
       expect(Math.abs(restored.meanRed - solid.meanRed)).toBeLessThan(1);
       expect((await page.evaluate(() => window.rebuild.readPositions())).absSum).toBe(before.absSum);
-      // Opt in on #137 candidates while this PR is draft. A no-op adapter
-      // must fail even if the underlying cloud is already bright.
-      if (process.env.STUDIO_BLOOM === '1') {
-        const bloom = await frame(page, { bloomEnabled: true, bloomStrength: 2, bloomThreshold: 0 });
-        await info.attach(backend + '-bloom.png', { body: bloom.png, contentType: 'image/png' });
-        expect(bloom.light, 'Bloom must add light to the paused cloud').toBeGreaterThan(solid.light * 1.01);
-        const plain = await frame(page, { bloomEnabled: false });
-        expect(Math.abs(plain.light - solid.light)).toBeLessThan(solid.light * 0.01);
-      } else {
-        info.annotations.push({ type: 'NOT_RUN', description: 'Bloom requires #137 and STUDIO_BLOOM=1.' });
-      }
+      const bloom = await frame(page, { bloomEnabled: true, bloomStrength: 2, bloomThreshold: 0 });
+      await info.attach(backend + '-bloom.png', { body: bloom.png, contentType: 'image/png' });
+      expect(bloom.light, 'Bloom must add light to the paused cloud').toBeGreaterThan(solid.light * 1.01);
+      const plain = await frame(page, { bloomEnabled: false });
+      expect(Math.abs(plain.light - solid.light)).toBeLessThan(solid.light * 0.01);
       expect(await page.evaluate(() => window.rebuild.status())).toMatchObject({
         actual: backend,
         running: false,
