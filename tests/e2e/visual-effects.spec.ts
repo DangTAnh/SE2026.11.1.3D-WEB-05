@@ -147,6 +147,9 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       await apply(page, { bloomEnabled: true, bloomStrength: 2, bloomThreshold: 0, bloomRadius: 0.4 });
       const drawsAfter = await page.evaluate(() => window.fx.draws());
       expect(drawsAfter.allDraws - drawsBefore.allDraws).toBeGreaterThan(drawsAfter.sceneDraws - drawsBefore.sceneDraws);
+      const bloomCapture = await measureAdapterCapture(page);
+      expect(bloomCapture).toMatchObject({ width: 640, height: 480 });
+      expect(bloomCapture.lit, 'paused bloom capture must decode to visible scene pixels').toBeGreaterThan(100);
       const bloom = await measure(page);
       await info.attach(`${backend}-plain.png`, { body: plain.png, contentType: 'image/png' });
       await info.attach(`${backend}-bloom.png`, { body: bloom.png, contentType: 'image/png' });
@@ -241,6 +244,63 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
         }
       }
       expect(await page.evaluate(() => window.fx.status())).toMatchObject({ actual: backend, running: false, gpuTimeMs: null });
+      expect(problems).toEqual([]);
+    });
+
+    test('paused orbit drag leaves simulation unchanged, settles trails and stops redraws', async ({ page }) => {
+      test.setTimeout(120_000);
+      const problems = collectProblems(page);
+      await apply(page, { trailsEnabled: true, trailsDamping: 0.95 });
+      await page.evaluate(() => window.fx.idle(10, 60_000));
+      const before = await page.evaluate(() => ({
+        camera: window.fx.camera().position,
+        computes: window.fx.computeCalls(),
+        draws: window.fx.draws().sceneDraws,
+      }));
+      const canvas = page.locator('#host canvas');
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      const x = box!.x + box!.width / 2;
+      const y = box!.y + box!.height / 2;
+      await page.mouse.move(x - 70, y - 20);
+      await page.mouse.down();
+      await page.mouse.move(x + 100, y + 45, { steps: 8 });
+      await page.mouse.up();
+      await page.evaluate(() => window.fx.idle(30, 90_000));
+      const settled = await page.evaluate(() => ({
+        camera: window.fx.camera().position,
+        computes: window.fx.computeCalls(),
+        draws: window.fx.draws().sceneDraws,
+        status: window.fx.status(),
+      }));
+      expect(settled.status.running).toBe(false);
+      expect(settled.computes, 'paused camera motion must not step GPU simulation buffers').toBe(before.computes);
+      expect(Math.hypot(...settled.camera.map((value, index) => value - before.camera[index]!))).toBeGreaterThan(2);
+      expect(settled.draws).toBeGreaterThan(before.draws);
+      const withTrails = await measure(page);
+      await apply(page, { trailsEnabled: false });
+      const direct = await measure(page);
+      expect(await changedPixels(page, withTrails.png, direct.png), 'trails should converge to the settled camera view').toBeLessThan(50);
+      await page.evaluate(() => window.fx.animationFrames(15));
+      const finalDraws = await page.evaluate(() => window.fx.draws().sceneDraws);
+      expect(finalDraws).toBe(settled.draws + 1);
+      expect(problems).toEqual([]);
+    });
+
+    test('capabilities and capture follow replacement; stale pending capture is cancelled', async ({ page }) => {
+      test.setTimeout(90_000);
+      const problems = collectProblems(page);
+      await apply(page, { bloomEnabled: true, bloomStrength: 2 });
+      const replaced = await page.evaluate(async () => {
+        const result = await window.fx.replaceWithPendingCapture('webgl2');
+        return { ...result, capabilities: window.fx.capabilities() };
+      });
+      expect(replaced.status.actual).toBe('webgl2');
+      expect(replaced.staleReason).toBe('cancelled');
+      expect(replaced.capabilities).toMatchObject({ bloom: true, trails: true, pngCapture: true });
+      const fresh = await measureAdapterCapture(page);
+      expect(fresh).toMatchObject({ width: 640, height: 480 });
+      expect(fresh.lit, 'replacement renderer must produce a fresh visible PNG').toBeGreaterThan(100);
       expect(problems).toEqual([]);
     });
   });
