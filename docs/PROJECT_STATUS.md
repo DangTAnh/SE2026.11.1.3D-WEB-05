@@ -30,11 +30,41 @@
   adapter needs 36.8 s on local software WebGL2. The trails pause helper now
   allows 60 s for that evidence while keeping the pixel assertions and 90 s
   test deadline. Targeted desktop WebGL2 trails E2E: PASS (36.8 s); WebGPU:
-  capability SKIP. Full CI for this follow-up is pending.
+  capability SKIP. Final PR #161 CI at `b1241ff` passes Verify, Load, Analyze,
+  and CodeQL: [run 50952468805](https://github.com/DangTAnh/SE2026.11.1.3D-WEB-05/actions/runs/50952468805).
 - Hardware WebGPU and mobile/physical-device visuals and performance cost:
   `NOT_RUN`. WebGPU E2E is skipped when Chromium reports no adapter; WebGL2
   SwiftShader is software evidence. Requirements acceptance still needs owner
   review and a human PR approval.
+
+## 22/12/2026 — Issue #170 / TV3 production adapter follow-up (candidate)
+
+- Started from latest `origin/dev@b4c5e04` after #161 merged. Production adapter
+  browser fixture exercises real OrbitControls pointer drag while paused with
+  trails enabled: camera moves, `renderer.compute()` call count stays
+  unchanged, settle completes, and scene redraws stop. Desktop Chromium with
+  software WebGL2 PASS (25.9 s).
+- Production-adapter E2E verifies decoded paused PNGs after bloom and trails at
+  640 × 480 with visible pixels, direct rendering when both effects are off,
+  and explicit adapter replacement: a pending old capture is cancelled,
+  capabilities describe the replacement, and a fresh visible PNG succeeds.
+  Desktop software WebGL2 PASS; visual-effects file: 5 PASS / 5 WebGPU
+  capability SKIP. Individual desktop runs: bloom 5.4 s, trails motion/settle
+  41.8 s, presets 7.2 s, paused orbit/trails 25.9 s, replacement 3.9 s.
+- Adapter unit tests separately inject WebGPU device loss in the mock renderer
+  and verify stale-capture cancellation, post-processing disposal, capabilities
+  on WebGL2 recovery, and fresh capture (69 focused tests PASS including visual
+  effects rules). This is injected-loss lifecycle evidence, not native loss
+  proof.
+- Runtime environment: Chromium on Windows; `WEBGL_debug_renderer_info` reports
+  `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)),
+  SwiftShader driver)`. `navigator.gpu.requestAdapter()` returns `null`.
+  Production WebGL2 `WEBGL_lose_context` E2E PASS (23.5 s) verifies its terminal
+  context-loss behavior; this is separate from injected WebGPU loss in the
+  mock adapter test. Native WebGPU is `NOT_RUN`; no hardware-GPU claim is made.
+  For #138/#139, native-WebGPU follow-up is reproducibly blocked on this local
+  host by the unavailable adapter. Their remaining Studio/UI and aggregation
+  work stays outside #170.
 
 ## 11/12/2026 — Issue #136 / TV2 shared TSL particle material
 

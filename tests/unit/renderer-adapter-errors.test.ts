@@ -1395,6 +1395,43 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     adapter.dispose();
   });
 
+  it('cancels stale capture and refreshes capabilities after WebGPU recovery', async () => {
+    const canvas = makeCanvas();
+    Object.assign(canvas, { width: 640, height: 480, toDataURL: vi.fn(() => 'data:image/png;base64,iVBORw0KGgo=') });
+    const { adapter } = await setup(canvas);
+    adapter.applyVisualEffects(fx({ bloomEnabled: true, trailsEnabled: true }));
+    const oldPipeline = harness.postProcessing.at(-1)!;
+    const staleCapture = adapter.capturePng();
+    const staleRejection = staleCapture.catch(error => error);
+    harness.instances[0]!.triggerDeviceLost();
+
+    await vi.waitFor(() => expect(adapter.getStatus()).toMatchObject({ actual: 'webgl2', running: false }));
+    expect(await staleRejection).toMatchObject({ reason: 'cancelled' });
+    expect(oldPipeline.disposed).toBe(true);
+    const replacementCanvas = harness.instances.at(-1)!.canvas!;
+    Object.assign(replacementCanvas, {
+      width: 640,
+      height: 480,
+      toDataURL: vi.fn(() => 'data:image/png;base64,iVBORw0KGgo='),
+    });
+    expect(adapter.getVisualCapabilities()).toMatchObject({
+      bloom: true,
+      trails: true,
+      colorModes: ['solid', 'velocity', 'age'],
+      cameraPresets: ['orbit', 'top', 'side', 'closeup'],
+      pngCapture: true,
+    });
+
+    const freshCapture = adapter.capturePng();
+    harness.instances.at(-1)!.animationLoopCallback!(5000);
+    await expect(freshCapture).resolves.toMatchObject({
+      bytes: Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      width: 640,
+      height: 480,
+    });
+    adapter.dispose();
+  });
+
   it('enables orbit damping and eases camera presets while paused', async () => {
     const { adapter, renderer, frame } = await setup();
     const controls = harness.controls.at(-1)! as unknown as EventTarget & { enableDamping: boolean; dampingFactor: number; target: import('three').Vector3 };
