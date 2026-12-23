@@ -1,6 +1,8 @@
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { cloneConfig, DEFAULT_CONFIG, parsePresetDocument } from '../../src/presets/preset.ts';
+import { DEFAULT_CAMERA_PRESET, DEFAULT_VISUAL_EFFECTS } from '../../src/core/types/visual.ts';
 
 const fixturePage = '/tests/e2e/fixtures/renderer-port.html';
 
@@ -45,6 +47,7 @@ test('each control change applies once; mode resets and particle count rebuilds 
   const initialCalls = await page.evaluate(() => window.uiTest.port.calls);
   expect(initialCalls[0]).toEqual({ type: 'init', target: { width: 800, height: 600, pixelRatio: 1 } });
   expect(initialCalls.filter(c => c.type === 'applyConfig').length).toBe(1);
+  await openStudioTab(page, 'sim');
   const cases = [
     { id: '#speed', value: '2.5', expected: { simulation: { speed: 2.5 } } },
     { id: '#particle-size', value: '4', expected: { simulation: { particleSize: 4 } } },
@@ -64,6 +67,7 @@ test('each control change applies once; mode resets and particle count rebuilds 
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['applyConfig', 'reset']);
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  await openStudioTab(page, 'sim');
   await page.locator('#backend').selectOption('webgl2');
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['applyConfig']);
@@ -83,11 +87,18 @@ test('pause, resume, reset and defaults use the port; unmount and unload dispose
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
     .toEqual(['pause', 'start', 'reset']);
 
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
-  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus').map(c => c.type)))
-    .toEqual(['applyConfig', 'reset']);
+  expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type !== 'getStatus')))
+    .toEqual([
+      { type: 'applyConfig', config: DEFAULT_CONFIG },
+      { type: 'reset' },
+      { type: 'applyVisualEffects', fx: DEFAULT_VISUAL_EFFECTS },
+      { type: 'setCameraPreset', preset: DEFAULT_CAMERA_PRESET },
+    ]);
   await expect(page.locator('#speed-value')).toContainText('1,2');
 
   await page.evaluate(() => {
@@ -192,6 +203,7 @@ test('rejected apply preserves the previous UI config and does not reset', async
     window.uiTest.port.calls.length = 0;
     window.uiTest.port.applyConfig = () => { throw new Error('sensitive backend detail'); };
   });
+  await openStudioTab(page, 'sim');
   await page.locator('#speed').fill('2.5');
   await expect(page.locator('#speed')).toHaveValue('1.2');
   await expect(page.locator('#speed-value')).toContainText('1,2');
@@ -203,6 +215,7 @@ test('rejected apply preserves the previous UI config and does not reset', async
 test('exact count validates persistent feedback and commits only numeric v2 boundaries', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
   const count = page.locator('#particle-count-exact');
   const feedback = page.locator('#particle-count-error');
   const appliedCounts = () => page.evaluate(() => window.uiTest.port.calls
@@ -240,6 +253,7 @@ test('exact count validates persistent feedback and commits only numeric v2 boun
 
 test('exact count follows import and defaults and restores the applied value on rejection', async ({ page }) => {
   await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
   const count = page.locator('#particle-count-exact');
   const feedback = page.locator('#particle-count-error');
   await count.fill('999');
@@ -253,11 +267,13 @@ test('exact count follows import and defaults and restores the applied value on 
   });
   await expect(count).toHaveValue('2000');
   await expect(feedback).toBeEmpty();
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   await expect(count).toHaveValue('65536');
   await page.evaluate(() => {
     window.uiTest.port.applyConfig = () => { throw new Error('private renderer detail'); };
   });
+  await openStudioTab(page, 'sim');
   await count.fill('1000');
   await count.press('Enter');
   await expect(count).toHaveValue('65536');
@@ -279,6 +295,7 @@ test('exact count follows import and defaults and restores the applied value on 
 
 test('preset v2 parameters preserve each mode and round-trip with metadata', async ({ page }) => {
   await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
   const base = cloneConfig(DEFAULT_CONFIG);
   await page.locator('#preset-file').setInputFiles({
     name: 'showcase.json', mimeType: 'application/json',
@@ -314,6 +331,7 @@ test('preset v2 parameters preserve each mode and round-trip with metadata', asy
   await expect(page.locator('#vortex-damping')).toHaveValue('1');
 
   const downloaded = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
   await page.locator('#export-preset').click();
   const path = await (await downloaded).path();
   const preset = parsePresetDocument(await readFile(path, 'utf8'));
@@ -327,12 +345,14 @@ test('preset v2 parameters preserve each mode and round-trip with metadata', asy
       },
     },
   });
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   await expect(page.locator('#spawn-radius')).toHaveValue('10');
   await expect(page.locator('#lifetime')).toHaveValue('6');
   await expect(page.locator('#attractor-radius')).toHaveValue('6');
   await expect(page.locator('#attractor-damping')).toHaveValue('0.98');
   await page.locator('#preset-file').setInputFiles(path);
+  await openStudioTab(page, 'sim');
   await expect(page.locator('#vortex-damping')).toBeVisible();
   await expect(page.locator('#vortex-damping')).toHaveValue('1');
   await expect(page.locator('#lifetime')).toHaveValue('0.501');
@@ -340,6 +360,7 @@ test('preset v2 parameters preserve each mode and round-trip with metadata', asy
 
 test('preset v2 parameters keep invalid drafts and restore the committed value on renderer rejection', async ({ page }) => {
   await page.goto(fixturePage);
+  await openStudioTab(page, 'sim');
   const input = page.getByRole('spinbutton', { name: 'Lifetime (giây mô phỏng)' });
   const feedback = page.locator('#lifetime-error');
   await page.evaluate(() => { window.uiTest.port.calls.length = 0; });
@@ -361,14 +382,16 @@ test('preset v2 parameters keep invalid drafts and restore the committed value o
   await expect(feedback).toHaveText('Không thể áp dụng. Giá trị trước đó vẫn được giữ.');
 });
 
-test('production WebGL2 applies phase 1 parameters and preserves them through reset @evidence', async ({ page }, testInfo) => {
+test('production WebGL2 applies phase 1 parameters and preserves them through reset @evidence', async ({ page, isMobile }, testInfo) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   const supported = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
   test.skip(!supported, 'WebGL2 is unavailable in this browser');
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2', { timeout: 60_000 });
+  await openStudioTab(page, 'sim');
   await page.locator('#particle-count-exact').fill('1000');
   await page.locator('#particle-count-exact').press('Enter');
   await page.locator('#toggle-preview').click();
@@ -383,9 +406,10 @@ test('production WebGL2 applies phase 1 parameters and preserves them through re
   await page.locator('#vortex-damping').press('Enter');
   await page.locator('#reset-preview').click();
   await page.locator('#toggle-preview').click();
-  await expect(page.locator('#runtime-fps')).toHaveText(/^\d+ FPS$/, { timeout: 20_000 });
+  await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20_000 });
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2');
   const downloaded = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
   await page.locator('#export-preset').click();
   const json = await readFile(await (await downloaded).path(), 'utf8');
   expect(parsePresetDocument(json).config).toMatchObject({

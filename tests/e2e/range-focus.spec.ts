@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import type { PresetDocument } from '../../src/presets/preset.ts';
@@ -22,6 +23,7 @@ for (const width of [1440, 320, 390, 500]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/tests/e2e/fixtures/renderer-port.html', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#actual-backend')).toHaveText('WebGPU');
+    await openStudioTab(page, 'sim');
     for (const range of ranges) {
       const input = page.locator(`#${range.id}`);
       await tabTo(page, range.id);
@@ -46,7 +48,7 @@ for (const width of [1440, 320, 390, 500]) {
       });
       expect(geometry.outline).toBe('solid');
       expect(geometry.width).toBeGreaterThanOrEqual(2);
-      expect(geometry.color).toBe('rgb(116, 229, 244)');
+      expect(geometry.color).toBe('rgb(128, 216, 252)');
       expect(geometry.color).not.toBe(geometry.background);
       expect(geometry.clippedBy).toEqual([]);
       expect(geometry.bounds.left).toBeGreaterThanOrEqual(0);
@@ -87,6 +89,7 @@ for (const width of [1440, 320, 390, 500]) {
       await page.keyboard.press('End');
     }
     const pending = page.waitForEvent('download');
+    await openStudioTab(page, 'presets');
     await page.locator('#export-preset').click();
     const exported = JSON.parse(await readFile((await (await pending).path())!, 'utf8')) as PresetDocument;
     expect(exported.config.simulation).toMatchObject({ particleCount: 500000, speed: 3, particleSize: 8 });

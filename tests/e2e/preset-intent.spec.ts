@@ -1,3 +1,4 @@
+import { openStudioTab } from '../support/studioNavigation.ts';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { cloneConfig, DEFAULT_CONFIG, type PresetDocument } from '../../src/presets/preset.ts';
@@ -50,6 +51,7 @@ async function finish(page: Page, name: string, value: PresetDocument | 'reject'
 
 async function exported(page: Page): Promise<PresetDocument> {
   const pending = page.waitForEvent('download');
+  await openStudioTab(page, 'presets');
   await page.locator('#export-preset').click();
   const download = await pending;
   return JSON.parse(await readFile((await download.path())!, 'utf8')) as PresetDocument;
@@ -73,6 +75,7 @@ test('latest import intent wins when B completes before A', async ({ page }) => 
 
 test('restore defaults invalidates a pending import', async ({ page }) => {
   await select(page, 'A.json');
+  await openStudioTab(page, 'presets');
   await page.locator('#restore-defaults').click();
   const notifications = await page.evaluate(() => [...window.toastChanges]);
   await finish(page, 'A.json', a);
@@ -136,6 +139,7 @@ test('newer oversized selection invalidates an older read without reading the la
 for (const edit of ['speed', 'particle-size', 'strength', 'particle-count', 'particle-color', 'mode', 'backend']) {
   test(`deliberate ${edit} edit invalidates a pending import`, async ({ page }) => {
     await select(page, 'A.json');
+    await openStudioTab(page, 'sim');
     if (edit === 'mode') await page.locator('#mode-vortex').click();
     else if (edit === 'backend') await page.locator('#backend').selectOption('webgl2');
     else await page.locator(`#${edit}`).fill(edit === 'particle-count' ? '32000' : edit === 'particle-color' ? '#ff8800' : '3');
@@ -174,4 +178,39 @@ test('1 MB boundary imports normally; renderer failure retains config and metada
   expect(await applied(page)).toEqual([]);
   expect(await page.evaluate(() => window.uiTest.port.calls.filter(c => c.type === 'reset'))).toEqual([]);
   expect(await exported(page)).toEqual(a);
+});
+
+
+test('loading a showcase preset supersedes a pending file read', async ({ page }) => {
+  await select(page, 'older.json');
+  await openStudioTab(page, 'presets');
+  await page.getByRole('button', { name: /Solar Vortex/ }).click();
+  await expect(page.locator('#toast')).toHaveText('Đã tải preset Solar Vortex.');
+  const gallery = await exported(page);
+  expect(gallery.name).toBe('Solar Vortex');
+  expect(gallery.config.mode).toBe('vortex');
+  const callsBefore = await applied(page);
+  await finish(page, 'older.json', a);
+  expect(await applied(page)).toEqual(callsBefore);
+  expect(await exported(page)).toEqual(gallery);
+  await expect(page.locator('#preset-file')).toHaveValue('');
+  expect(await page.evaluate(() => window.toastChanges)).not.toContain('Đã nhập preset hợp lệ.');
+});
+test('all showcase presets export as strict v2 and reload from intact source', async ({ page }) => {
+  const { SHOWCASE_PRESETS } = await import('../../src/presets/gallery.ts');
+  const { parsePresetDocument, serializePresetDocument } = await import('../../src/presets/preset.ts');
+  expect(SHOWCASE_PRESETS).toHaveLength(5);
+  for (const item of SHOWCASE_PRESETS) {
+    const expected = item.document;
+    expect(parsePresetDocument(serializePresetDocument(expected))).toEqual(expected);
+    await openStudioTab(page, 'presets');
+    const button = page.getByRole('button', { name: new RegExp(expected.name!) });
+    await button.click();
+    expect(parsePresetDocument(serializePresetDocument(await exported(page)))).toEqual(expected);
+    await openStudioTab(page, 'sim');
+    await page.locator('#speed').fill(expected.config.simulation.speed === 1 ? '2' : '1');
+    await openStudioTab(page, 'presets');
+    await button.click();
+    expect(await exported(page)).toEqual(expected);
+  }
 });

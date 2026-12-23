@@ -23,6 +23,7 @@ import {
   CAMERA_MAX_DISTANCE,
   CAMERA_MIN_DISTANCE,
   CAMERA_TRANSITION_MS,
+  VISUAL_EFFECT_RANGES,
   cameraPresetPose,
   easeInOutCubic,
   isCameraPreset,
@@ -122,7 +123,18 @@ export class ThreeRendererAdapter implements RendererPort {
   #needsRender = true;
   #requestFrame = (): void => { this.#needsRender = true; };
   #onControlsChange = (): void => { this.#requestFrame(); };
-  #onControlsEnd = (): void => { this.#invalidateRender(); };
+  #onControlsEnd = (): void => {
+    this.#invalidateRender();
+    // OrbitControls keeps applying damping after the pointer is released. Its
+    // inertia can outlast the selected trail damping window, so leave the
+    // after-image settling budget at the shared maximum until that motion ends.
+    if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
+      this.#settleFrames = Math.max(
+        this.#settleFrames,
+        trailSettleFrames(VISUAL_EFFECT_RANGES.trailsDamping.max),
+      );
+    }
+  };
   #invalidateRender = (): void => {
     this.#requestFrame();
     if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
