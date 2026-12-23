@@ -248,7 +248,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
     });
 
     test('paused orbit drag leaves simulation unchanged, settles trails and stops redraws', async ({ page }) => {
-      test.setTimeout(90_000);
+      test.setTimeout(120_000);
       const problems = collectProblems(page);
       await apply(page, { trailsEnabled: true, trailsDamping: 0.95 });
       await page.evaluate(() => window.fx.idle(10, 60_000));
@@ -266,7 +266,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       await page.mouse.down();
       await page.mouse.move(x + 100, y + 45, { steps: 8 });
       await page.mouse.up();
-      await page.evaluate(() => window.fx.idle(10, 60_000));
+      await page.evaluate(() => window.fx.idle(30, 90_000));
       const settled = await page.evaluate(() => ({
         camera: window.fx.camera().position,
         computes: window.fx.computeCalls(),
@@ -277,8 +277,13 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       expect(settled.computes, 'paused camera motion must not step GPU simulation buffers').toBe(before.computes);
       expect(Math.hypot(...settled.camera.map((value, index) => value - before.camera[index]!))).toBeGreaterThan(2);
       expect(settled.draws).toBeGreaterThan(before.draws);
+      const withTrails = await measure(page);
+      await apply(page, { trailsEnabled: false });
+      const direct = await measure(page);
+      expect(await changedPixels(page, withTrails.png, direct.png), 'trails should converge to the settled camera view').toBeLessThan(50);
       await page.evaluate(() => window.fx.animationFrames(15));
-      expect(await page.evaluate(() => window.fx.draws().sceneDraws)).toBe(settled.draws);
+      const finalDraws = await page.evaluate(() => window.fx.draws().sceneDraws);
+      expect(finalDraws).toBe(settled.draws + 1);
       expect(problems).toEqual([]);
     });
 

@@ -1335,8 +1335,8 @@ describe('ThreeRendererAdapter visual effects and camera presets (#137)', () => 
     for (let i = 0; i < trailSettleFrames(0.9) + 2; i += 1) frame();
     const before = trails.renders;
     harness.controls.at(-1)!.dispatchEvent(new Event('end'));
-    for (let i = 0; i < trailSettleFrames(0.9) + 2; i += 1) frame();
-    expect(trails.renders - before).toBe(trailSettleFrames(0.9));
+    for (let i = 0; i < trailSettleFrames(0.98) + 2; i += 1) frame();
+    expect(trails.renders - before).toBe(trailSettleFrames(0.98));
     adapter.dispose();
   });
 

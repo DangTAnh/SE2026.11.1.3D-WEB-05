@@ -66,6 +66,20 @@
   host by the unavailable adapter. Their remaining Studio/UI and aggregation
   work stays outside #170.
 
+## 23/12/2026 — Issue #170 CI follow-up
+
+- Verify at initial #172 head `f2a4c7b` exposed a race in the new orbit test:
+  with trails damping 0.95, it observed one scene draw after a 10-frame quiet
+  window (expected 282, received 283). OrbitControls inertia may outlast the
+  selected trail settle count.
+- On `controls.end`, the adapter now reserves a full settle window at the
+  shared maximum trail damping (0.98), which covers camera inertia before
+  redraw stops. The regression now waits for 30 quiet frames and compares the
+  settled trail image with direct rendering of the same camera view.
+- Local focused verification: 62 adapter unit tests PASS; paused orbit/trails
+  production-adapter E2E PASS on SwiftShader WebGL2 (34.4 s); WebGPU capability
+  SKIP. Full Verify on the fix revision is pending.
+
 ## 11/12/2026 — Issue #136 / TV2 shared TSL particle material
 
 - Source: [`src/simulations/shared/particleMaterial.ts`](../src/simulations/shared/particleMaterial.ts)
