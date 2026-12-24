@@ -13,7 +13,7 @@
  *    product PNG path and checks the frames on the actual backend.
  *
  * A missing backend produces a recorded SKIP/NOT_RUN, never a pass. The `@evidence`
- * test writes the PNG screenshots and JSON summary for the #169 report; it is
+ * test writes capture-only PNGs and JSON to the Playwright result directory; it is
  * excluded from `npm run test:e2e` and run explicitly with `--headed` on a host
  * with physical GPU access.
  */
@@ -83,6 +83,7 @@ interface FrameMeasure {
   light: number;
   mean: [number, number, number];
   maxDelta: number;
+  localContrastPixels: number;
 }
 
 async function measurePng(page: Page, png: Buffer): Promise<FrameMeasure> {
@@ -97,6 +98,7 @@ async function measurePng(page: Page, png: Buffer): Promise<FrameMeasure> {
     let lit = 0;
     let light = 0;
     let maxDelta = 0;
+    let localContrastPixels = 0;
     let sumR = 0;
     let sumG = 0;
     let sumB = 0;
@@ -104,6 +106,12 @@ async function measurePng(page: Page, png: Buffer): Promise<FrameMeasure> {
       const delta = Math.abs(data[i]! - bgR) + Math.abs(data[i + 1]! - bgG) + Math.abs(data[i + 2]! - bgB);
       light += delta;
       if (delta > maxDelta) maxDelta = delta;
+      // Compare nearby pixels without crossing a row or counting flat glare.
+      if ((i / 4) % bitmap.width < bitmap.width - 4) {
+        const difference = Math.abs(data[i]! - data[i + 16]!)
+          + Math.abs(data[i + 1]! - data[i + 17]!) + Math.abs(data[i + 2]! - data[i + 18]!);
+        if (difference >= threshold) localContrastPixels++;
+      }
       if (delta >= threshold) {
         lit += 1;
         sumR += data[i]!;
@@ -118,6 +126,7 @@ async function measurePng(page: Page, png: Buffer): Promise<FrameMeasure> {
       light,
       mean: (lit === 0 ? [0, 0, 0] : [sumR / lit, sumG / lit, sumB / lit]) as [number, number, number],
       maxDelta,
+      localContrastPixels,
     };
     bitmap.close();
     return measured;
@@ -227,9 +236,9 @@ for (const backend of BACKENDS) {
       const problems = collectProblems(page);
       const { available, init } = await startMatrix(page, backend);
       test.skip(!available, `${backend} unavailable on this origin (NOT_RUN)`);
-      test.skip(init!.actual !== backend, `${backend} unavailable (actual=${init!.actual}); NOT_RUN`);
 
       try {
+        expect(init?.actual, init?.error ?? 'Matrix renderer backend').toBe(backend);
         const cells = await renderMatrixCells(page, backend, true);
         const byKey = new Map(cells.map(cell => [`${cell.colorMode}-${suffix(cell.additiveBlend)}-${cell.bloom ? 'bloom' : 'plain'}`, cell]));
 
@@ -275,6 +284,7 @@ for (const backend of BACKENDS) {
             expect(glow.png).not.toBe(plain.png);
             for (const name of ['left', 'center', 'right']) {
               expect(region(glow, name).lit, `${key} bloom ${name} legible`).toBeGreaterThan(500);
+              expect(region(glow, name).coreContrastPixels, `${key} bloom ${name} keeps local detail`).toBeGreaterThan(10);
             }
           }
         }
@@ -421,7 +431,14 @@ for (const backend of BACKENDS) {
       const solid = await captureStudioPng(page);
       await page.locator('#studio-color-mode').selectOption('velocity');
       const velocity = await captureStudioPng(page);
+      // This part of the viewport is left of the Inspector and clear of the HUD.
+      const clip = { x: 230, y: 145, width: 195, height: 250 };
+      const velocityPreview = await page.screenshot({ clip });
       await page.locator('#studio-color-mode').selectOption('age');
+      await expect.poll(async () => {
+        const preview = await page.screenshot({ clip });
+        return changedPixels(page, velocityPreview, preview);
+      }, { message: 'The paused preview must redraw before any PNG capture', timeout: 15_000 }).toBeGreaterThan(100);
       const age = await captureStudioPng(page);
       await page.locator('#bloomEnabled').check();
       const ageBloom = await captureStudioPng(page);
@@ -468,6 +485,7 @@ for (const backend of BACKENDS) {
       // Bloom adds light to the age frame while remaining legible.
       expect(frames.ageBloom.light, 'bloom adds light').toBeGreaterThan(frames.age.light * 1.05);
       expect(frames.ageBloom.lit, 'bloom spreads visible glow').toBeGreaterThan(frames.age.lit);
+      expect(frames.ageBloom.localContrastPixels, 'bloom keeps particle detail visible').toBeGreaterThan(1000);
 
       // Turning bloom and blend back restores the paused solid frame.
       expect(Math.abs(frames.solidRepeat.light - frames.solid.light), 'bloom off restores the plain frame')
@@ -503,10 +521,10 @@ for (const backend of BACKENDS) {
 test('writes particle material matrix and Studio evidence @evidence', async ({ page }, testInfo) => {
   test.skip(testInfo.project.use.isMobile === true, 'Hardware evidence is collected once on desktop Chromium');
   test.setTimeout(300_000);
-  const screenshotDir = path.resolve(process.cwd(), 'docs/04-testing/screenshots/169');
-  const evidenceDir = path.resolve(process.cwd(), 'docs/04-testing/evidence/169');
+  const problems = collectProblems(page);
+  const evidenceDir = testInfo.outputPath('material-evidence');
+  const screenshotDir = path.join(evidenceDir, 'screenshots');
   await mkdir(screenshotDir, { recursive: true });
-  await mkdir(evidenceDir, { recursive: true });
 
   const environment = await readEnvironment(page);
   const summary: {
@@ -524,20 +542,13 @@ test('writes particle material matrix and Studio evidence @evidence', async ({ p
   };
 
   for (const backend of BACKENDS) {
-    const capabilities = await probeCapabilities(page);
-    if (!capabilities[backend]) {
+    const { available, init } = await startMatrix(page, backend);
+    if (!available) {
       summary.backends[backend] = { status: 'NOT_RUN', reason: `${backend} unavailable on this origin` };
       continue;
     }
-    await page.goto(FIXTURE);
-    await page.waitForFunction(() => Boolean(window.matrix));
-    const init = await page.evaluate((requested) => window.matrix.init(requested), backend);
-    if (init.actual !== backend) {
-      await page.evaluate(() => window.matrix.dispose());
-      summary.backends[backend] = { status: 'NOT_RUN', reason: `${backend} unavailable (actual=${init.actual})` };
-      continue;
-    }
     try {
+      expect(init?.actual, init?.error ?? 'Matrix renderer backend').toBe(backend);
       await page.setViewportSize({ width: 480, height: 360 });
       const cells = await renderMatrixCells(page, backend, true);
       for (const cell of cells) {
@@ -595,7 +606,7 @@ test('writes particle material matrix and Studio evidence @evidence', async ({ p
         additive: await measurePng(page, studioAdditive),
       };
       summary.backends[backend] = {
-        status: 'PASS',
+        status: 'CAPTURED',
         init,
         cells: cells.map(stripPng),
         fade: { normal: stripPng(fadeNormal), additive: stripPng(fadeAdditive) },
@@ -616,5 +627,8 @@ test('writes particle material matrix and Studio evidence @evidence', async ({ p
     }
   }
 
-  await writeFile(path.join(evidenceDir, 'particle-material-matrix.json'), JSON.stringify(summary, null, 2));
+  expect(problems).toEqual([]);
+  const summaryPath = path.join(evidenceDir, 'particle-material-matrix.json');
+  await writeFile(summaryPath, JSON.stringify(summary, null, 2));
+  await testInfo.attach('material-capture-summary', { path: summaryPath, contentType: 'application/json' });
 });

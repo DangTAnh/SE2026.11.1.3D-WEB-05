@@ -41,6 +41,7 @@ export interface RegionMetrics {
   mean: [number, number, number];
   brightness: number;
   maxDelta: number;
+  coreContrastPixels: number;
 }
 
 export interface RegionSample {
@@ -144,7 +145,7 @@ function detectBackend(instance: WebGPURenderer): ActualMatrixBackend {
 }
 
 function emptyMetrics(pixels: number): RegionMetrics {
-  return { pixels, lit: 0, light: 0, mean: [0, 0, 0], brightness: 0, maxDelta: 0 };
+  return { pixels, lit: 0, light: 0, mean: [0, 0, 0], brightness: 0, maxDelta: 0, coreContrastPixels: 0 };
 }
 
 function measureRegions(
@@ -176,6 +177,7 @@ function measureRegions(
     let lit = 0;
     let light = 0;
     let maxRegionDelta = 0;
+    let coreContrastPixels = 0;
     let sumR = 0;
     let sumG = 0;
     let sumB = 0;
@@ -186,6 +188,14 @@ function measureRegions(
         const g = data[offset + 1]!;
         const b = data[offset + 2]!;
         const delta = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+        // The fixture puts all particles on y = 0. Look for detail around
+        // the projected core so a bright stripe alone cannot pass.
+        if (Math.abs(x - center.x) <= 40 && Math.abs(y - HEIGHT / 2) <= 40) {
+          const below = offset + 4 * WIDTH * 4;
+          const verticalContrast = Math.abs(r - data[below]!)
+            + Math.abs(g - data[below + 1]!) + Math.abs(b - data[below + 2]!);
+          if (verticalContrast >= LIT_THRESHOLD) coreContrastPixels++;
+        }
         light += delta;
         if (delta > maxRegionDelta) maxRegionDelta = delta;
         if (delta >= LIT_THRESHOLD) {
@@ -205,6 +215,7 @@ function measureRegions(
           mean: [sumR / lit, sumG / lit, sumB / lit],
           brightness: (sumR + sumG + sumB) / lit,
           maxDelta: maxRegionDelta,
+          coreContrastPixels,
         };
     return { label: center.label, x: center.x, metrics };
   });

@@ -223,6 +223,13 @@ Run at tested revision `200f29a22f55e0e7d527f5513360fec7f6974ce9`:
 
 ## Screenshots and artifacts
 
+The paths below are the original recorded captures. For a new run, the
+`@evidence` test writes a fresh `material-evidence` bundle in its Playwright
+output directory. Its summary uses `CAPTURED` for a backend that produced files.
+Use the separate matrix and Studio smoke results to establish a pass.
+The original JSON used `PASS` to mark capture completion; the test results
+above are the separate verification for that recorded revision.
+
 - Matrix (per backend, 12 cells each):
   `docs/04-testing/screenshots/169/matrix-{webgl2,webgpu}-{solid,velocity,age}-{normal,additive}-{plain,bloom}.png`
 - Fade strip: `fade-{webgl2,webgpu}-{normal,additive}.png`
