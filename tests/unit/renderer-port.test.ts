@@ -8,10 +8,80 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../src/presets/preset.ts';
+import { configHash } from '../../src/core/measurement/configHash.ts';
+import { DEFAULT_VISUAL_EFFECTS, type VisualCapabilities } from '../../src/core/types/visual.ts';
 import type { RendererPort, RendererTarget } from '../../src/core/renderer/RendererPort.ts';
 import { FakeRenderer } from '../support/fakeRenderer.ts';
 
 const TARGET: RendererTarget = { width: 800, height: 600, pixelRatio: 1 };
+
+test('Studio edits record independent view snapshots without changing the preset or GPU status', () => {
+  const fake = new FakeRenderer({ actual: 'webgl2', running: true, gpuTimingAvailable: false });
+  const port: RendererPort = fake;
+  port.applyConfig(DEFAULT_CONFIG);
+  const before = port.getStatus();
+  const start = fake.calls.length;
+  const effects = { ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true, colorMode: 'velocity' as const };
+  port.applyVisualEffects?.(effects);
+  port.setCameraPreset?.('top');
+  effects.bloomEnabled = false;
+  effects.trailsEnabled = true;
+  port.applyVisualEffects?.(effects);
+  port.setCameraPreset?.('closeup');
+  effects.trailsEnabled = false;
+
+  const final = { ...DEFAULT_VISUAL_EFFECTS, trailsEnabled: true, colorMode: 'velocity' };
+  assert.deepEqual(fake.calls.slice(start), [
+    { type: 'applyVisualEffects', fx: { ...DEFAULT_VISUAL_EFFECTS, bloomEnabled: true, colorMode: 'velocity' } },
+    { type: 'setCameraPreset', preset: 'top' },
+    { type: 'applyVisualEffects', fx: final },
+    { type: 'setCameraPreset', preset: 'closeup' },
+  ]);
+  assert.deepEqual(fake.lastVisualEffects, final);
+  assert.equal(fake.lastCameraPreset, 'closeup');
+  assert.deepEqual(fake.lastConfig, DEFAULT_CONFIG);
+  assert.deepEqual(port.getStatus(), before);
+});
+
+test('fake: optional capabilities and PNG capture stay independent of config, configHash and status (#159)', async () => {
+  const withoutOptional = new FakeRenderer({ actual: 'webgl2' });
+  assert.equal(withoutOptional.getVisualCapabilities, undefined);
+  assert.equal(withoutOptional.capturePng, undefined);
+
+  const capabilities: VisualCapabilities = {
+    bloom: true,
+    trails: true,
+    colorModes: ['solid', 'velocity', 'age'],
+    cameraPresets: ['orbit', 'top', 'side', 'closeup'],
+    pngCapture: true,
+  };
+  const fake = new FakeRenderer({
+    actual: 'webgpu',
+    running: true,
+    gpuTimingAvailable: false,
+    visualCapabilities: capabilities,
+    pngCapture: true,
+  });
+  const port: RendererPort = fake;
+  port.applyConfig(DEFAULT_CONFIG);
+  const hashBefore = await configHash(DEFAULT_CONFIG);
+  const statusBefore = port.getStatus();
+  const start = fake.calls.length;
+
+  assert.deepEqual(port.getVisualCapabilities?.(), capabilities);
+  const capture = await port.capturePng?.();
+  assert.equal(capture?.width, 1);
+  assert.equal(capture?.height, 1);
+  assert.ok(capture?.bytes instanceof Uint8Array);
+
+  assert.deepEqual(fake.calls.slice(start), [
+    { type: 'getVisualCapabilities' },
+    { type: 'capturePng' },
+  ]);
+  assert.deepEqual(fake.lastConfig, DEFAULT_CONFIG);
+  assert.equal(await configHash(fake.lastConfig!), hashBefore);
+  assert.deepEqual(port.getStatus(), statusBefore);
+});
 
 test('port contract: init reports the backend the engine ran, not the requested one', async () => {
   const port: RendererPort = new FakeRenderer({ actual: 'webgl2' });
