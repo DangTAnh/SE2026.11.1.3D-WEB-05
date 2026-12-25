@@ -15,7 +15,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Allow the CI verification budget plus Pages setup and artifact upload.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
 

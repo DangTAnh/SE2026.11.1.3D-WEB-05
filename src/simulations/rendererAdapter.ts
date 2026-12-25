@@ -8,7 +8,7 @@ import {
 import { WebGPURenderer } from 'three/webgpu';
 import type { ActualBackend } from '../core/types/backend.ts';
 import { MAX_GPU_MEASUREMENT_AGE_MS, type RendererPort, type RendererStatus, type RendererTarget } from '../core/renderer/RendererPort.ts';
-import { DEFAULT_VISUAL_EFFECTS, type ColorMode, type VisualEffectsState } from '../core/types/visual.ts';
+import { CAMERA_PRESETS, DEFAULT_VISUAL_EFFECTS, EMPTY_VISUAL_CAPABILITIES, FrameCaptureError, type CameraPreset, type ColorMode, type FrameCapture, type VisualCapabilities, type VisualEffectsState } from '../core/types/visual.ts';
 import { cloneConfig, type LabConfig } from '../presets/preset.ts';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createAttractorKernel } from './shared/attractorKernel.ts';
@@ -18,8 +18,33 @@ import { createParticleMaterial, type ParticleMaterial } from './shared/particle
 import { BackendUnavailableError, startBackend, type InitializedBackend } from './backend/fallback.ts';
 import { resolveFreshComputeTime } from './backend/gpuTiming.ts';
 import { FrameRate } from './backend/frameRate.ts';
+import { createPostProcessing, type PostProcessing } from './backend/postProcessing.ts';
+import {
+  CAMERA_MAX_DISTANCE,
+  CAMERA_MIN_DISTANCE,
+  CAMERA_TRANSITION_MS,
+  VISUAL_EFFECT_RANGES,
+  cameraPresetPose,
+  easeInOutCubic,
+  isCameraPreset,
+  needsPostProcessing,
+  postProcessingKey,
+  sanitizeVisualEffects,
+  trailSettleFrames,
+} from './backend/visualEffects.ts';
 
 const MAX_FRAME_DELTA = 0.05;
+/** OrbitControls inertia (#137). Damping needs `update()` every frame, which `#onFrame` already does. */
+const ORBIT_DAMPING_FACTOR = 0.06;
+
+interface CameraTween {
+  fromTarget: Vector3;
+  fromDirection: Vector3;
+  fromDistance: number;
+  toDirection: Vector3;
+  toDistance: number;
+  startedAt: number | null;
+}
 // At 60 FPS this samples about 6 times/second; the 2 s freshness window
 // nominally covers scenes down to 5 FPS, allowing for asynchronous query resolve.
 const GPU_TIMING_SAMPLE_INTERVAL_FRAMES = 10;
@@ -69,6 +94,18 @@ export class ThreeRendererAdapter implements RendererPort {
   #points: Sprite | null = null;
   #buffers: ParticleBuffers | null = null;
   #colorMode: ColorMode = DEFAULT_VISUAL_EFFECTS.colorMode;
+  /** Last accepted view state, sanitized. Survives rebuild, re-init staging and recovery. */
+  #visualEffects: VisualEffectsState = { ...DEFAULT_VISUAL_EFFECTS };
+  /** Built only while bloom or trails are on; `null` means direct rendering. */
+  #postProcessing: PostProcessing | null = null;
+  /** Set when building or rendering post-processing failed on this renderer; cleared with it. */
+  #postProcessingFailed = false;
+  #postProcessingAvailable = false;
+  #capturePending: { resolve: (capture: FrameCapture) => void; reject: (error: FrameCaptureError) => void; waiters: Array<{ resolve: (capture: FrameCapture) => void; reject: (error: FrameCaptureError) => void }> } | null = null;
+  /** Paused frames still owed so an after-image converges on the still scene. */
+  #settleFrames = 0;
+  #cameraPreset: CameraPreset | null = null;
+  #cameraTween: CameraTween | null = null;
   #computeKernel: ComputeKernel | null = null;
   /** Kernels built for the current `#buffers`, one per mode, released with them. */
   #modeKernels: ModeKernels = new Map();
@@ -84,7 +121,28 @@ export class ThreeRendererAdapter implements RendererPort {
   #readyRenderer: WebGPURenderer | null = null;
   #running = false;
   #needsRender = true;
-  #invalidateRender = (): void => { this.#needsRender = true; };
+  #requestFrame = (): void => { this.#needsRender = true; };
+  #onControlsChange = (): void => { this.#requestFrame(); };
+  #onControlsEnd = (): void => {
+    this.#invalidateRender();
+    // OrbitControls keeps applying damping after the pointer is released. Its
+    // inertia can outlast the selected trail damping window, so leave the
+    // after-image settling budget at the shared maximum until that motion ends.
+    if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
+      this.#settleFrames = Math.max(
+        this.#settleFrames,
+        trailSettleFrames(VISUAL_EFFECT_RANGES.trailsDamping.max),
+      );
+    }
+  };
+  #invalidateRender = (): void => {
+    this.#requestFrame();
+    if (this.#postProcessing && this.#visualEffects.trailsEnabled) {
+      this.#settleFrames = trailSettleFrames(this.#visualEffects.trailsDamping);
+    }
+  };
+  /** A user gesture takes over from a preset transition. */
+  #onControlsStart = (): void => { this.#cameraTween = null; };
   #runningIntent = false;
   #disposed = false;
   #frameRate = new FrameRate();
@@ -496,14 +554,69 @@ export class ThreeRendererAdapter implements RendererPort {
     }
   }
   /**
-   * Applies the TV2 slice of the view state: the particle colour mode. Bloom and
-   * trails belong to the post-processing integration (#137) and are ignored here
-   * rather than throwing, as the port contract allows.
+   * Applies runtime view state: particle colour mode (TV2 material, #136) and
+   * bloom/trails post-processing (#137). Values are sanitized first, so an
+   * unsupported colour mode or a non-finite number keeps the previous value
+   * instead of throwing, as the port contract requires.
    */
   applyVisualEffects(fx: Readonly<VisualEffectsState>): void {
-    this.#colorMode = fx.colorMode;
-    this.#material?.setColorMode(fx.colorMode);
+    if (this.#disposed) return;
+    const next = sanitizeVisualEffects(fx, this.#visualEffects);
+    this.#visualEffects = next;
+    this.#colorMode = next.colorMode;
+    this.#material?.setColorMode(next.colorMode);
+    this.#syncPostProcessing();
     this.#invalidateRender();
+  }
+
+  /**
+   * Moves the camera to a named view with an eased transition. The preset is
+   * kept, so runtime recovery (#52) restores it on the new camera.
+   */
+  setCameraPreset(preset: CameraPreset): void {
+    if (this.#disposed || !isCameraPreset(preset)) return;
+    this.#cameraPreset = preset;
+    this.#beginCameraPreset(preset, true);
+  }
+
+  getVisualCapabilities(): VisualCapabilities {
+    const renderer = this.#renderer;
+    if (this.#disposed || !renderer || !this.#readyRenderer || !this.#scene || !this.#camera) {
+      return EMPTY_VISUAL_CAPABILITIES;
+    }
+    if (!this.#postProcessingFailed && !this.#postProcessingAvailable) {
+      try {
+        const probe = createPostProcessing(renderer, this.#scene, this.#camera, {
+          ...this.#visualEffects, bloomEnabled: true, trailsEnabled: true,
+        });
+        probe.dispose();
+        this.#postProcessingAvailable = true;
+      } catch {
+        this.#postProcessingFailed = true;
+      }
+    }
+    return {
+      bloom: this.#postProcessingAvailable,
+      trails: this.#postProcessingAvailable,
+      colorModes: this.#material ? ['solid', 'velocity', 'age'] : [],
+      cameraPresets: this.#controls ? CAMERA_PRESETS : [],
+      pngCapture: typeof renderer.domElement.toDataURL === 'function',
+    };
+  }
+
+  capturePng(): Promise<FrameCapture> {
+    if (this.#disposed) return Promise.reject(new FrameCaptureError('cancelled'));
+    const renderer = this.#renderer;
+    if (!renderer || !this.#readyRenderer) return Promise.reject(new FrameCaptureError('unavailable'));
+    if (typeof renderer.domElement.toDataURL !== 'function') return Promise.reject(new FrameCaptureError('unsupported'));
+    if (this.#capturePending) return new Promise((resolve, reject) => {
+      this.#capturePending!.waiters.push({ resolve, reject });
+    });
+    const promise = new Promise<FrameCapture>((resolve, reject) => {
+      this.#capturePending = { resolve, reject, waiters: [] };
+    });
+    this.#requestFrame();
+    return promise;
   }
 
   start(): void {
@@ -585,13 +698,160 @@ export class ThreeRendererAdapter implements RendererPort {
     this.#camera = camera;
     this.#controlsRoot = this.#canvas.getRootNode();
     this.#controls = new OrbitControls(camera, this.#canvas);
-    this.#controls.addEventListener('change', this.#invalidateRender);
+    this.#controls.addEventListener('change', this.#onControlsChange);
+    this.#controls.addEventListener('start', this.#onControlsStart);
+    this.#controls.addEventListener('end', this.#onControlsEnd);
+    this.#controls.enableDamping = true;
+    this.#controls.dampingFactor = ORBIT_DAMPING_FACTOR;
     this.#invalidateRender();
-    this.#controls.minDistance = 5;
-    this.#controls.maxDistance = 500;
+    this.#controls.minDistance = CAMERA_MIN_DISTANCE;
+    this.#controls.maxDistance = CAMERA_MAX_DISTANCE;
     this.#updateAppearance(this.#config, true);
+    if (this.#cameraPreset) this.#beginCameraPreset(this.#cameraPreset, false);
     renderer.setPixelRatio(this.#target.pixelRatio);
     renderer.setSize(this.#target.width, this.#target.height, false);
+    this.#syncPostProcessing();
+  }
+
+  /**
+   * Builds, updates or drops the post-processing pipeline for the current view
+   * state. Topology changes rebuild; strength/radius/threshold/damping only
+   * write uniforms. With bloom and trails both off nothing is kept, so the
+   * frame renders the scene directly at the pre-#137 cost.
+   */
+  #syncPostProcessing(): void {
+    const fx = this.#visualEffects;
+    const current = this.#postProcessing;
+    if (!needsPostProcessing(fx) || this.#postProcessingFailed) {
+      this.#disposePostProcessing();
+      return;
+    }
+    if (current && current.key === postProcessingKey(fx)) {
+      current.update(fx);
+      return;
+    }
+    this.#disposePostProcessing();
+    const renderer = this.#renderer;
+    const scene = this.#scene;
+    const camera = this.#camera;
+    if (!renderer || !scene || !camera) return;
+    try {
+      this.#postProcessing = createPostProcessing(renderer, scene, camera, fx);
+      this.#postProcessingAvailable = true;
+    } catch (error) {
+      this.#postProcessingAvailable = false;
+      this.#failPostProcessing(error);
+    }
+  }
+
+  #disposePostProcessing(): void {
+    const postProcessing = this.#postProcessing;
+    this.#postProcessing = null;
+    this.#settleFrames = 0;
+    try { postProcessing?.dispose(); } catch { /* Disposal is best effort. */ }
+  }
+
+  /** Falls back to direct rendering for the rest of this renderer's life. */
+  #failPostProcessing(error: unknown): void {
+    this.#postProcessingFailed = true;
+    this.#postProcessingAvailable = false;
+    this.#disposePostProcessing();
+    console.warn('Post-processing is unavailable on this renderer; drawing without bloom/trails.', error);
+  }
+
+  #present(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera): void {
+    const postProcessing = this.#postProcessing;
+    if (postProcessing) {
+      try {
+        postProcessing.render();
+        this.#resolveCapture(renderer);
+        return;
+      } catch (error) {
+        this.#failPostProcessing(error);
+      }
+    }
+    renderer.render(scene, camera);
+    this.#resolveCapture(renderer);
+  }
+
+  #resolveCapture(renderer: WebGPURenderer): void {
+    const pending = this.#capturePending;
+    if (!pending || this.#renderer !== renderer) return;
+    this.#capturePending = null;
+    try {
+      const dataUrl = renderer.domElement.toDataURL('image/png');
+      const comma = dataUrl.indexOf(',');
+      if (comma < 0 || !dataUrl.startsWith('data:image/png;base64,')) throw new Error('Invalid PNG data URL');
+      const binary = atob(dataUrl.slice(comma + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const capture = { bytes, width: renderer.domElement.width, height: renderer.domElement.height };
+      pending.resolve(capture);
+      for (const waiter of pending.waiters) waiter.resolve(capture);
+    } catch {
+      const error = new FrameCaptureError('unavailable');
+      pending.reject(error);
+      for (const waiter of pending.waiters) waiter.reject(error);
+    }
+  }
+
+  #cancelCapture(): void {
+    const pending = this.#capturePending;
+    this.#capturePending = null;
+    if (!pending) return;
+    const error = new FrameCaptureError('cancelled');
+    pending.reject(error);
+    for (const waiter of pending.waiters) waiter.reject(error);
+  }
+
+  #beginCameraPreset(preset: CameraPreset, animate: boolean): void {
+    const camera = this.#camera;
+    const controls = this.#controls;
+    if (!camera || !controls) return;
+    const pose = cameraPresetPose(preset, this.#config.camera.distance);
+    const toDirection = new Vector3(...pose.direction);
+    if (!animate) {
+      this.#cameraTween = null;
+      controls.target.set(0, 0, 0);
+      camera.position.copy(toDirection.multiplyScalar(pose.distance));
+      controls.update(0);
+      this.#invalidateRender();
+      return;
+    }
+    // Drop leftover inertia so the transition is not fought by an old drag.
+    controls.enableDamping = false;
+    controls.update(0);
+    controls.enableDamping = true;
+    const offset = camera.position.clone().sub(controls.target);
+    const fromDistance = offset.length();
+    this.#cameraTween = {
+      fromTarget: controls.target.clone(),
+      fromDirection: fromDistance > 0 ? offset.divideScalar(fromDistance) : new Vector3(0, 0, 1),
+      fromDistance: fromDistance > 0 ? fromDistance : pose.distance,
+      toDirection,
+      toDistance: pose.distance,
+      startedAt: null,
+    };
+    this.#invalidateRender();
+  }
+
+  /** Advances an eased preset transition; requests a frame while it runs. */
+  #stepCameraTween(time: number): void {
+    const tween = this.#cameraTween;
+    const camera = this.#camera;
+    const controls = this.#controls;
+    if (!tween || !camera || !controls) return;
+    if (tween.startedAt === null) tween.startedAt = time;
+    const progress = (time - tween.startedAt) / CAMERA_TRANSITION_MS;
+    const k = easeInOutCubic(progress);
+    const direction = tween.fromDirection.clone().lerp(tween.toDirection, k);
+    if (direction.lengthSq() < 1e-8) direction.copy(tween.toDirection);
+    direction.normalize();
+    const distance = tween.fromDistance + (tween.toDistance - tween.fromDistance) * k;
+    controls.target.copy(tween.fromTarget).multiplyScalar(1 - k);
+    camera.position.copy(controls.target).add(direction.multiplyScalar(distance));
+    if (progress >= 1) this.#cameraTween = null;
+    this.#invalidateRender();
   }
 
   #createPipeline(count: number, config: Readonly<LabConfig>): void {
@@ -695,11 +955,14 @@ export class ThreeRendererAdapter implements RendererPort {
     }
 
     const controlsDelta = this.#lastFrameAt === 0 ? 0 : Math.min(MAX_FRAME_DELTA, Math.max(0, (time - this.#lastFrameAt) / 1000));
+    this.#stepCameraTween(time);
     this.#controls?.update(controlsDelta);
     this.#lastFrameAt = time;
-    if (this.#running || this.#needsRender) {
+    const settling = this.#settleFrames > 0;
+    if (this.#running || this.#needsRender || settling) {
       this.#needsRender = false;
-      renderer.render(scene, camera);
+      if (settling) this.#settleFrames -= 1;
+      this.#present(renderer, scene, camera);
       if (this.#running && this.#renderer === renderer) {
         this.#frameRate.recordFrame(time, performance.now());
       }
@@ -716,6 +979,7 @@ export class ThreeRendererAdapter implements RendererPort {
     controls.enabled = camera.enabled;
     controls.autoRotate = camera.enabled && camera.autoRotate;
     if (distanceChanged) {
+      this.#cameraTween = null;
       const direction = view.position.clone().sub(controls.target);
       if (direction.lengthSq() === 0) direction.set(0, 0, 1);
       view.position.copy(controls.target).add(direction.normalize().multiplyScalar(camera.distance));
@@ -769,7 +1033,14 @@ export class ThreeRendererAdapter implements RendererPort {
 
   #clearRendererState(): void {
     const controls = this.#controls;
-    controls?.removeEventListener('change', this.#invalidateRender);
+    controls?.removeEventListener('change', this.#onControlsChange);
+    this.#cancelCapture();
+    controls?.removeEventListener('start', this.#onControlsStart);
+    controls?.removeEventListener('end', this.#onControlsEnd);
+    this.#disposePostProcessing();
+    this.#postProcessingFailed = false;
+    this.#postProcessingAvailable = false;
+    this.#cameraTween = null;
     controls?.dispose();
     if (controls && this.#controlsRoot) {
       // Three r186.1 disconnect() recomputes canvas.getRootNode(). A session

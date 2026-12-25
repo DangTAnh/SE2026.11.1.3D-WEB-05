@@ -1,11 +1,13 @@
+import { fitSoftwareRuntimeViewport, openStudioTab } from '../support/studioNavigation.ts';
 import { expect, test } from '@playwright/test';
 
 const fixturePage = '/tests/e2e/fixtures/renderer-port.html';
 
-test('production WebGL2 shows live FPS and clears metrics when paused', async ({ page }, testInfo) => {
+test('production WebGL2 shows live FPS and clears metrics when paused', async ({ page, isMobile }, testInfo) => {
   // Initialize the real 65536 default before reducing the status workload.
   // Match production smoke budget so slow software GL leaves time to pause.
   test.setTimeout(90_000);
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   // Probe in-page without transferring an ElementHandle over the connection.
   const supported = await page.evaluate(() =>
@@ -16,7 +18,9 @@ test('production WebGL2 shows live FPS and clears metrics when paused', async ({
   // Exercise status transitions on a small real GPU workload. The v2 default
   // (65536) is validated by the production initialization smoke; software
   // rendering it here makes screenshot/click latency dominate this status test.
+  await openStudioTab(page, 'sim');
   await page.locator('#particle-count').fill('1000');
+  await page.locator('#studio-inspector-toggle').click();
   await expect(page.locator('#runtime-fps')).toHaveText(/^(?:<1|[1-9]\d*) FPS$/, { timeout: 20_000 });
   await expect(page.locator('#runtime-fps-detail')).toHaveText('Dữ liệu từ renderer');
   await page.screenshot({ path: testInfo.outputPath('live-webgl2.png') });
@@ -100,7 +104,7 @@ test('live status replaces metrics and backend identity across failure and recov
 test('paused and invalid samples never keep old GPU timing visible', async ({ page }) => {
   await page.clock.install();
   await page.goto(fixturePage);
-  await page.evaluate(() => window.uiTest.setStatus({ fps: 60, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 3 }));
+  await page.evaluate(() => window.uiTest.setStatus({ fps: 60, fpsAgeMs: 0, gpuTimingAvailable: true, measurementAgeMs: 0, gpuTimeMs: 3 }));
   await page.clock.fastForward(500);
   await expect(page.locator('#gpu-timing')).toHaveText('3.00 ms');
   await page.evaluate(() => window.uiTest.setStatus({ running: false }));
@@ -116,6 +120,67 @@ test('paused and invalid samples never keep old GPU timing visible', async ({ pa
   await expect(page.locator('#runtime-fps')).toHaveText('—');
   await expect(page.locator('#runtime-fps-detail')).toHaveText('Không có số đo hợp lệ');
   await expect(page.locator('#gpu-timing')).toHaveText('Không khả dụng');
+});
+test('status history respects gaps, lifecycle resets and invalid GPU values', async ({ page }) => {
+  // Freeze time before the page installs its polling interval so a live poll
+  // cannot repopulate the history between a reset click and the assertion.
+  const start = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await page.goto(fixturePage);
+  const fps = page.locator('#fps-history');
+  const gpu = page.locator('#gpu-history');
+  await page.evaluate(() => window.uiTest.setStatus({
+    actual: 'webgpu', running: true, fps: 60, fpsAgeMs: 0, gpuTimingAvailable: true, gpuTimeMs: 1, measurementAgeMs: 10,
+  }));
+  await page.clock.runFor(1000);
+  await expect(fps).toHaveAttribute('d', /M.+L/);
+  await page.evaluate(() => window.uiTest.setStatus({gpuTimingAvailable: false, gpuTimeMs: null}));
+  await page.clock.runFor(500);
+  await page.evaluate(() => window.uiTest.setStatus({gpuTimingAvailable: true, gpuTimeMs: 1.01}));
+  await page.clock.runFor(500);
+  await expect(gpu).toHaveAttribute('d', /M.+M/);
+  await page.locator('#toggle-preview').click();
+  expect(await gpu.getAttribute('d')).toBeNull();
+  await page.locator('#toggle-preview').click();
+  await page.clock.runFor(1000);
+  await page.locator('#reset-preview').click();
+  expect(await fps.getAttribute('d')).toBeNull();
+  await page.clock.runFor(1000);
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#preview-canvas')!;
+    canvas.replaceWith(canvas.cloneNode());
+  });
+  await page.clock.runFor(500);
+  expect(await fps.getAttribute('d')).not.toMatch(/L/);
+  await page.evaluate(() => window.uiTest.setStatus({ actual: 'unavailable', gpuTimeMs: Infinity }));
+  await page.clock.runFor(500);
+  expect(await fps.getAttribute('d')).toBeNull();
+  expect(await gpu.getAttribute('d')).toBeNull();
+});
+
+test('status chart has 60 slots and bounded scale for small, constant and extreme values', async ({ page }) => {
+  await page.goto(fixturePage);
+  const paths = await page.evaluate(async () => {
+    const url = '/src/ui/overlays/sparkline.ts';
+    const { createSparkline } = await import(url);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const chart = createSparkline(path, 5);
+    const read = () => path.getAttribute('d');
+    for (let i = 0; i < 65; i++) chart.sample(60);
+    const constant = read();
+    chart.sample(60.01);
+    const small = read();
+    chart.clear();
+    for (const value of [1, null, NaN, Infinity, -1, Number.MAX_VALUE, Number.MAX_VALUE]) chart.sample(value);
+    const extreme = read();
+    return { constant, small, extreme };
+  });
+  expect(paths.constant?.match(/[ML]/g)).toHaveLength(60);
+  expect(paths.constant).toMatch(/^M0\.00 11\.00.*L96\.00 11\.00$/);
+  expect(paths.small).toMatch(/L96\.00 10\.98$/);
+  expect(paths.extreme).toMatch(/M.+M.+L/);
+  expect(paths.extreme).not.toMatch(/NaN|Infinity/);
 });
 
 test('FPS disappears when frames stop even though running intent and fresh GPU timing persist', async ({ page }, testInfo) => {
@@ -141,7 +206,7 @@ test('FPS disappears when frames stop even though running intent and fresh GPU t
   await page.screenshot({ path: testInfo.outputPath('fps-stale.png') });
 });
 
-test('shows only fresh, positive FPS and preserves independently fresh GPU timing', async ({ page }) => {
+test('Studio text and sparkline share the same freshness and validity rules', async ({ page }) => {
   const start = new Date('2026-01-01T00:00:00Z');
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(start.getTime() + 60_000));
@@ -165,4 +230,7 @@ test('shows only fresh, positive FPS and preserves independently fresh GPU timin
     await expect(fpsDetail).toHaveText(detail);
     await expect(page.locator('#gpu-timing')).toHaveText('2.00 ms');
   }
+  // Stale and invalid FPS samples break the trace. GPU has all seven readings.
+  await expect(page.locator('#fps-history')).toHaveAttribute('d', /^M[^ML]+L[^ML]+M[^ML]+$/);
+  await expect(page.locator('#gpu-history')).toHaveAttribute('d', /^M[^ML]+(?:L[^ML]+){6}$/);
 });

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { probeCapabilities } from './support/capabilities';
+import { fitSoftwareRuntimeViewport } from '../support/studioNavigation.ts';
 
 // A real renderer under software GL is heavy; run one page at a time per project.
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
@@ -36,10 +37,11 @@ test('probe treats an exposed API without an adapter as unsupported', async ({ p
   expect(caps.webgpu).toBe(false);
 });
 
-test('forced WebGL2 runs the real adapter and keeps a sized canvas', async ({ page }) => {
+test('forced WebGL2 runs the real adapter and keeps a sized canvas', async ({ page, isMobile }) => {
   const caps = await probeCapabilities(page);
   test.skip(!caps.webgl2, 'WebGL2 is unavailable in this browser');
 
+  await fitSoftwareRuntimeViewport(page, isMobile);
   await page.goto('/?webgl=1');
   await expect(page.locator('#actual-backend')).toHaveText('WebGL2', { timeout: 20_000 });
   await expect(page.locator('#lab-shell')).toHaveAttribute('data-runtime-phase', 'ready');

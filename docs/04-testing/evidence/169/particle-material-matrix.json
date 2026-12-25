@@ -1,0 +1,2671 @@
+{
+  "issue": 169,
+  "revision": "200f29a22f55e0e7d527f5513360fec7f6974ce9",
+  "recordedAt": "2026-12-23T14:36:34.551Z",
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36",
+    "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Ti Laptop GPU (0x000025A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webgpuAdapter": {
+      "vendor": "nvidia",
+      "architecture": "ampere",
+      "device": "",
+      "description": ""
+    }
+  },
+  "backends": {
+    "webgl2": {
+      "status": "PASS",
+      "init": {
+        "requested": "webgl2",
+        "actual": "webgl2"
+      },
+      "cells": [
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16516,
+          "light": 3735484,
+          "maxDelta": 690,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1366972,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.3555078683834
+                ],
+                "brightness": 298.15736766809727,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5592,
+                "light": 1366972,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.3555078683834
+                ],
+                "brightness": 298.15736766809727,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1001540,
+                "mean": [
+                  123.14553638409602,
+                  55.59264816204051,
+                  62.28657164291073
+                ],
+                "brightness": 241.02475618904725,
+                "maxDelta": 537
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            49,
+            48,
+            72
+          ],
+          "lit": 88471,
+          "light": 12998308,
+          "maxDelta": 596,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34179,
+                "light": 4941413,
+                "mean": [
+                  122.85096111647503,
+                  79.1879516662278,
+                  96.5118347523333
+                ],
+                "brightness": 298.5507475350361,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 28164,
+                "light": 4427677,
+                "mean": [
+                  133.0009941769635,
+                  84.62011788098282,
+                  101.1149694645647
+                ],
+                "brightness": 318.73608152251103,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 26128,
+                "light": 3629218,
+                "mean": [
+                  120.38054960195959,
+                  76.11401561543173,
+                  94.16809552969994
+                ],
+                "brightness": 290.66266074709125,
+                "maxDelta": 596
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16516,
+          "light": 3792436,
+          "maxDelta": 693,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1016348,
+                "mean": [
+                  123.25356339084772,
+                  56.45611402850712,
+                  64.04801200300075
+                ],
+                "brightness": 243.75768942235558,
+                "maxDelta": 539
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            49,
+            48,
+            72
+          ],
+          "lit": 90300,
+          "light": 13197983,
+          "maxDelta": 596,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 35000,
+                "light": 5019531,
+                "mean": [
+                  121.68508571428572,
+                  79.16354285714286,
+                  97.1574
+                ],
+                "brightness": 298.00602857142854,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 28674,
+                "light": 4491006,
+                "mean": [
+                  131.95326776871033,
+                  84.7127362767664,
+                  101.96533444932692
+                ],
+                "brightness": 318.63133849480363,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 26626,
+                "light": 3687446,
+                "mean": [
+                  119.50754901224367,
+                  76.23848869526027,
+                  94.88548786900023
+                ],
+                "brightness": 290.63152557650415,
+                "maxDelta": 596
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "velocity",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16880,
+          "light": 4921696,
+          "maxDelta": 710,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1366972,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.3555078683834
+                ],
+                "brightness": 298.15736766809727,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5956,
+                "light": 2553184,
+                "mean": [
+                  162.51040967092007,
+                  161.5339153794493,
+                  159.62995298858294
+                ],
+                "brightness": 483.6742780389523,
+                "maxDelta": 710
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1001540,
+                "mean": [
+                  123.14553638409602,
+                  55.59264816204051,
+                  62.28657164291073
+                ],
+                "brightness": 241.02475618904725,
+                "maxDelta": 537
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "velocity",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            50,
+            53,
+            75
+          ],
+          "lit": 114405,
+          "light": 17351696,
+          "maxDelta": 587,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42512,
+                "light": 5742901,
+                "mean": [
+                  114.1918752352277,
+                  87.14092491531802,
+                  101.8126646593903
+                ],
+                "brightness": 303.145464809936,
+                "maxDelta": 587
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 37174,
+                "light": 7084663,
+                "mean": [
+                  122.98671114219616,
+                  117.15742185398396,
+                  127.68475278420401
+                ],
+                "brightness": 367.82888578038416,
+                "maxDelta": 587
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34719,
+                "light": 4524132,
+                "mean": [
+                  109.70431176013135,
+                  85.63360119819119,
+                  100.46432788962815
+                ],
+                "brightness": 295.8022408479507,
+                "maxDelta": 587
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "velocity",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16880,
+          "light": 4963196,
+          "maxDelta": 710,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5956,
+                "light": 2558804,
+                "mean": [
+                  162.61383478844863,
+                  161.77971793149766,
+                  160.22431161853592
+                ],
+                "brightness": 484.6178643384822,
+                "maxDelta": 710
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1016348,
+                "mean": [
+                  123.25356339084772,
+                  56.45611402850712,
+                  64.04801200300075
+                ],
+                "brightness": 243.75768942235558,
+                "maxDelta": 539
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "velocity",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            51,
+            53,
+            75
+          ],
+          "lit": 113519,
+          "light": 17336147,
+          "maxDelta": 586,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42073,
+                "light": 5744323,
+                "mean": [
+                  114.77265704846339,
+                  87.83697383119815,
+                  102.92957478668029
+                ],
+                "brightness": 305.53920566634184,
+                "maxDelta": 586
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 37074,
+                "light": 7073155,
+                "mean": [
+                  123.21074068080055,
+                  117.51105896315477,
+                  128.2415709122296
+                ],
+                "brightness": 368.96337055618494,
+                "maxDelta": 586
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34372,
+                "light": 4518669,
+                "mean": [
+                  110.22195391597812,
+                  86.25407308274177,
+                  101.4567380425928
+                ],
+                "brightness": 297.9327650413127,
+                "maxDelta": 586
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "age",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 17112,
+          "light": 5178140,
+          "maxDelta": 705,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5760,
+                "light": 1908652,
+                "mean": [
+                  82.99236111111111,
+                  148.4,
+                  154.2513888888889
+                ],
+                "brightness": 385.64375,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5760,
+                "light": 1908652,
+                "mean": [
+                  82.99236111111111,
+                  148.4,
+                  154.2513888888889
+                ],
+                "brightness": 385.64375,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1360836,
+                "mean": [
+                  116.07081545064378,
+                  98.10586552217454,
+                  83.27038626609442
+                ],
+                "brightness": 297.4470672389127,
+                "maxDelta": 558
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "age",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            36,
+            59,
+            80
+          ],
+          "lit": 107653,
+          "light": 17390108,
+          "maxDelta": 590,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 41928,
+                "light": 6501497,
+                "mean": [
+                  75.11903739744324,
+                  115.67205685937797,
+                  128.9881701965274
+                ],
+                "brightness": 319.7792644533486,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 32854,
+                "light": 5832159,
+                "mean": [
+                  86.67687344006818,
+                  125.03734705058744,
+                  136.8361843306751
+                ],
+                "brightness": 348.55040482133074,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 32871,
+                "light": 5056452,
+                "mean": [
+                  97.42688083721214,
+                  104.67068236439415,
+                  110.96537981807673
+                ],
+                "brightness": 313.062943019683,
+                "maxDelta": 590
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "age",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 17112,
+          "light": 5203040,
+          "maxDelta": 705,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5760,
+                "light": 1916528,
+                "mean": [
+                  83.30069444444445,
+                  148.71666666666667,
+                  154.9923611111111
+                ],
+                "brightness": 387.0097222222222,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5760,
+                "light": 1916528,
+                "mean": [
+                  83.30069444444445,
+                  148.71666666666667,
+                  154.9923611111111
+                ],
+                "brightness": 387.0097222222222,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1369984,
+                "mean": [
+                  116.20386266094421,
+                  98.45565092989986,
+                  84.41773962804005
+                ],
+                "brightness": 299.0772532188841,
+                "maxDelta": 561
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "age",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            36,
+            59,
+            80
+          ],
+          "lit": 108582,
+          "light": 17500724,
+          "maxDelta": 590,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42372,
+                "light": 6544107,
+                "mean": [
+                  74.97113659964127,
+                  115.40776928160106,
+                  128.9801755876522
+                ],
+                "brightness": 319.35908146889454,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 33034,
+                "light": 5862331,
+                "mean": [
+                  86.64306472119634,
+                  124.95534903432826,
+                  137.02364230792517
+                ],
+                "brightness": 348.6220560634498,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 33176,
+                "light": 5094286,
+                "mean": [
+                  97.10540752351098,
+                  104.58454907161804,
+                  111.37536170725826
+                ],
+                "brightness": 313.06531830238725,
+                "maxDelta": 590
+              }
+            }
+          ]
+        }
+      ],
+      "fade": {
+        "normal": {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 24748,
+          "light": 5334036,
+          "maxDelta": 694,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "0",
+              "x": 52.93851278256123,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 4580,
+                "light": 641640,
+                "mean": [
+                  95.42882096069869,
+                  44.74454148471616,
+                  52.506550218340614
+                ],
+                "brightness": 192.67991266375546,
+                "maxDelta": 363
+              }
+            },
+            {
+              "label": "0.04",
+              "x": 115.29234185504082,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4602,
+                "light": 1024112,
+                "mean": [
+                  141.94741416775315,
+                  64.52020860495436,
+                  69.98261625380269
+                ],
+                "brightness": 276.4502390265102,
+                "maxDelta": 574
+              }
+            },
+            {
+              "label": "0.5",
+              "x": 177.64617092752042,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4774,
+                "light": 1307415,
+                "mean": [
+                  169.9141181399246,
+                  76.87452869710934,
+                  81.28864683703394
+                ],
+                "brightness": 328.07729367406785,
+                "maxDelta": 694
+              }
+            },
+            {
+              "label": "0.85",
+              "x": 240,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4714,
+                "light": 1297830,
+                "mean": [
+                  170.34832414085702,
+                  77.38481120067883,
+                  81.79507848960543
+                ],
+                "brightness": 329.5282138311413,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "0.92",
+              "x": 302.3538290724796,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4628,
+                "light": 963343,
+                "mean": [
+                  134.0728176318064,
+                  61.0609334485739,
+                  66.88331892826275
+                ],
+                "brightness": 262.01707000864303,
+                "maxDelta": 540
+              }
+            },
+            {
+              "label": "0.99",
+              "x": 364.70765814495917,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 1450,
+                "light": 99696,
+                "mean": [
+                  40.73241379310345,
+                  25.00689655172414,
+                  36.023448275862066
+                ],
+                "brightness": 101.76275862068965,
+                "maxDelta": 121
+              }
+            },
+            {
+              "label": "1",
+              "x": 427.0614872174388,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 0,
+                "light": 0,
+                "mean": [
+                  0,
+                  0,
+                  0
+                ],
+                "brightness": 0,
+                "maxDelta": 0
+              }
+            }
+          ]
+        },
+        "additive": {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 24772,
+          "light": 5431680,
+          "maxDelta": 695,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "0",
+              "x": 52.93851278256123,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 4582,
+                "light": 651590,
+                "mean": [
+                  95.63116542994325,
+                  45.39284155390659,
+                  53.728939327804454
+                ],
+                "brightness": 194.7529463116543,
+                "maxDelta": 364
+              }
+            },
+            {
+              "label": "0.04",
+              "x": 115.29234185504082,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4602,
+                "light": 1042780,
+                "mean": [
+                  142.5632333767927,
+                  65.66797044763146,
+                  72.25206431986093
+                ],
+                "brightness": 280.4832681442851,
+                "maxDelta": 576
+              }
+            },
+            {
+              "label": "0.5",
+              "x": 177.64617092752042,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4774,
+                "light": 1333734,
+                "mean": [
+                  170.9325513196481,
+                  78.37285295349811,
+                  84.26728110599079
+                ],
+                "brightness": 333.572685379137,
+                "maxDelta": 695
+              }
+            },
+            {
+              "label": "0.85",
+              "x": 240,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4714,
+                "light": 1322698,
+                "mean": [
+                  171.24989393296565,
+                  78.84514212982604,
+                  84.68604157827747
+                ],
+                "brightness": 334.78107764106915,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "0.92",
+              "x": 302.3538290724796,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4628,
+                "light": 979828,
+                "mean": [
+                  134.5656871218669,
+                  62.07000864304235,
+                  68.91356957649093
+                ],
+                "brightness": 265.5492653414002,
+                "maxDelta": 541
+              }
+            },
+            {
+              "label": "0.99",
+              "x": 364.70765814495917,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 1472,
+                "light": 101050,
+                "mean": [
+                  40.62771739130435,
+                  25.16576086956522,
+                  36.36277173913044
+                ],
+                "brightness": 102.15625,
+                "maxDelta": 125
+              }
+            },
+            {
+              "label": "1",
+              "x": 427.0614872174388,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 0,
+                "light": 0,
+                "mean": [
+                  0,
+                  0,
+                  0
+                ],
+                "brightness": 0,
+                "maxDelta": 0
+              }
+            }
+          ]
+        }
+      },
+      "blend": {
+        "normal": {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 0.5,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 5592,
+          "light": 1259852,
+          "maxDelta": 623,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 629926,
+                "mean": [
+                  146.12589413447782,
+                  63.798998569384835,
+                  69.48068669527898
+                ],
+                "brightness": 279.40557939914163,
+                "maxDelta": 623
+              }
+            },
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 629926,
+                "mean": [
+                  146.12589413447782,
+                  63.798998569384835,
+                  69.48068669527898
+                ],
+                "brightness": 279.40557939914163,
+                "maxDelta": 623
+              }
+            }
+          ]
+        },
+        "additive": {
+          "requestedBackend": "webgl2",
+          "actualBackend": "webgl2",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 0.5,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 5592,
+          "light": 1385724,
+          "maxDelta": 693,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 692862,
+                "mean": [
+                  155.01502145922746,
+                  70.07653791130186,
+                  76.79756795422031
+                ],
+                "brightness": 301.88912732474967,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 692862,
+                "mean": [
+                  155.01502145922746,
+                  70.07653791130186,
+                  76.79756795422031
+                ],
+                "brightness": 301.88912732474967,
+                "maxDelta": 693
+              }
+            }
+          ]
+        }
+      },
+      "studio": {
+        "actualLabel": "WebGL2",
+        "preset": "default v2 attractor with particle colour #ff3b3b, count 12000, speed 2.5, background #07111f",
+        "frames": {
+          "solid": {
+            "width": 850,
+            "height": 600,
+            "lit": 144522,
+            "light": 56599268,
+            "mean": [
+              225.96317515672354,
+              109.52890217406346,
+              110.97337429595494
+            ],
+            "maxDelta": 698
+          },
+          "velocity": {
+            "width": 850,
+            "height": 600,
+            "lit": 145029,
+            "light": 76062997,
+            "mean": [
+              151.22679602010632,
+              211.60129353439658,
+              216.54136069337858
+            ],
+            "maxDelta": 710
+          },
+          "age": {
+            "width": 850,
+            "height": 600,
+            "lit": 145128,
+            "light": 76801761,
+            "mean": [
+              141.2148379361667,
+              219.5883151424949,
+              223.3141158150047
+            ],
+            "maxDelta": 710
+          },
+          "ageBloom": {
+            "width": 850,
+            "height": 600,
+            "lit": 510000,
+            "light": 178368242,
+            "mean": [
+              113.1347725490196,
+              143.91377450980391,
+              147.69310392156862
+            ],
+            "maxDelta": 710
+          },
+          "additive": {
+            "width": 850,
+            "height": 600,
+            "lit": 145118,
+            "light": 97277509,
+            "mean": [
+              248.9965062914318,
+              237.84892983640898,
+              238.40677241968604
+            ],
+            "maxDelta": 710
+          }
+        }
+      }
+    },
+    "webgpu": {
+      "status": "PASS",
+      "init": {
+        "requested": "webgpu",
+        "actual": "webgpu"
+      },
+      "cells": [
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16516,
+          "light": 3735483,
+          "maxDelta": 690,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1366972,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.3555078683834
+                ],
+                "brightness": 298.15736766809727,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5592,
+                "light": 1366971,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.35532904148783
+                ],
+                "brightness": 298.15718884120173,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1001540,
+                "mean": [
+                  123.14553638409602,
+                  55.59264816204051,
+                  62.28657164291073
+                ],
+                "brightness": 241.02475618904725,
+                "maxDelta": 537
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            49,
+            48,
+            72
+          ],
+          "lit": 88471,
+          "light": 12998307,
+          "maxDelta": 596,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34179,
+                "light": 4941412,
+                "mean": [
+                  122.85096111647503,
+                  79.18792240849645,
+                  96.5118347523333
+                ],
+                "brightness": 298.5507182773048,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 28164,
+                "light": 4427677,
+                "mean": [
+                  133.0009941769635,
+                  84.62011788098282,
+                  101.1149694645647
+                ],
+                "brightness": 318.73608152251103,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 26128,
+                "light": 3629218,
+                "mean": [
+                  120.38054960195959,
+                  76.11401561543173,
+                  94.16809552969994
+                ],
+                "brightness": 290.66266074709125,
+                "maxDelta": 596
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16516,
+          "light": 3792436,
+          "maxDelta": 693,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1016348,
+                "mean": [
+                  123.25356339084772,
+                  56.45611402850712,
+                  64.04801200300075
+                ],
+                "brightness": 243.75768942235558,
+                "maxDelta": 539
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            49,
+            48,
+            72
+          ],
+          "lit": 90300,
+          "light": 13197981,
+          "maxDelta": 596,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 35000,
+                "light": 5019531,
+                "mean": [
+                  121.68508571428572,
+                  79.16354285714286,
+                  97.1574
+                ],
+                "brightness": 298.00602857142854,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 28674,
+                "light": 4491006,
+                "mean": [
+                  131.95326776871033,
+                  84.7127362767664,
+                  101.96533444932692
+                ],
+                "brightness": 318.63133849480363,
+                "maxDelta": 596
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 26626,
+                "light": 3687444,
+                "mean": [
+                  119.50754901224367,
+                  76.23848869526027,
+                  94.88541275445054
+                ],
+                "brightness": 290.6314504619545,
+                "maxDelta": 596
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "velocity",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16880,
+          "light": 4921696,
+          "maxDelta": 710,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1366972,
+                "mean": [
+                  154.90343347639484,
+                  68.89842632331903,
+                  74.3555078683834
+                ],
+                "brightness": 298.15736766809727,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5956,
+                "light": 2553184,
+                "mean": [
+                  162.51040967092007,
+                  161.5339153794493,
+                  159.62995298858294
+                ],
+                "brightness": 483.6742780389523,
+                "maxDelta": 710
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1001540,
+                "mean": [
+                  123.14553638409602,
+                  55.59264816204051,
+                  62.28657164291073
+                ],
+                "brightness": 241.02475618904725,
+                "maxDelta": 537
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "velocity",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            50,
+            53,
+            75
+          ],
+          "lit": 114405,
+          "light": 17351633,
+          "maxDelta": 587,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42512,
+                "light": 5742896,
+                "mean": [
+                  114.1918752352277,
+                  87.14092491531802,
+                  101.81254704554009
+                ],
+                "brightness": 303.1453471960858,
+                "maxDelta": 587
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 37174,
+                "light": 7084604,
+                "mean": [
+                  122.98671114219616,
+                  117.15742185398396,
+                  127.68316565341368
+                ],
+                "brightness": 367.8272986495938,
+                "maxDelta": 587
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34719,
+                "light": 4524133,
+                "mean": [
+                  109.70434056280423,
+                  85.63360119819119,
+                  100.46432788962815
+                ],
+                "brightness": 295.8022696506236,
+                "maxDelta": 587
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "velocity",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 16880,
+          "light": 4963196,
+          "maxDelta": 710,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1388044,
+                "mean": [
+                  155.0178826895565,
+                  70.07296137339056,
+                  76.79756795422031
+                ],
+                "brightness": 301.88841201716735,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5956,
+                "light": 2558804,
+                "mean": [
+                  162.61383478844863,
+                  161.77971793149766,
+                  160.22431161853592
+                ],
+                "brightness": 484.6178643384822,
+                "maxDelta": 710
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5332,
+                "light": 1016348,
+                "mean": [
+                  123.25356339084772,
+                  56.45611402850712,
+                  64.04801200300075
+                ],
+                "brightness": 243.75768942235558,
+                "maxDelta": 539
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "velocity",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            51,
+            53,
+            75
+          ],
+          "lit": 113519,
+          "light": 17336148,
+          "maxDelta": 586,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42073,
+                "light": 5744321,
+                "mean": [
+                  114.7726095120386,
+                  87.83697383119815,
+                  102.92957478668029
+                ],
+                "brightness": 305.53915812991704,
+                "maxDelta": 586
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 37074,
+                "light": 7073158,
+                "mean": [
+                  123.21082160004316,
+                  117.51105896315477,
+                  128.2415709122296
+                ],
+                "brightness": 368.9634514754275,
+                "maxDelta": 586
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 34372,
+                "light": 4518669,
+                "mean": [
+                  110.22195391597812,
+                  86.25407308274177,
+                  101.4567380425928
+                ],
+                "brightness": 297.9327650413127,
+                "maxDelta": 586
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "age",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 17112,
+          "light": 5178142,
+          "maxDelta": 705,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5760,
+                "light": 1908652,
+                "mean": [
+                  82.99236111111111,
+                  148.4,
+                  154.2513888888889
+                ],
+                "brightness": 385.64375,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5760,
+                "light": 1908652,
+                "mean": [
+                  82.99236111111111,
+                  148.4,
+                  154.2513888888889
+                ],
+                "brightness": 385.64375,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1360838,
+                "mean": [
+                  116.07081545064378,
+                  98.10586552217454,
+                  83.27074391988555
+                ],
+                "brightness": 297.44742489270385,
+                "maxDelta": 558
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "age",
+          "additiveBlend": false,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            36,
+            59,
+            80
+          ],
+          "lit": 107653,
+          "light": 17390115,
+          "maxDelta": 590,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 41928,
+                "light": 6501505,
+                "mean": [
+                  75.1190850982637,
+                  115.67205685937797,
+                  128.9881701965274
+                ],
+                "brightness": 319.7793121541691,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 32854,
+                "light": 5832162,
+                "mean": [
+                  86.6769647531503,
+                  125.03734705058744,
+                  136.8361843306751
+                ],
+                "brightness": 348.55049613441287,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 32871,
+                "light": 5056448,
+                "mean": [
+                  97.42675914940222,
+                  104.67068236439415,
+                  110.96537981807673
+                ],
+                "brightness": 313.06282133187307,
+                "maxDelta": 590
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "age",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 17112,
+          "light": 5203042,
+          "maxDelta": 705,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5760,
+                "light": 1916529,
+                "mean": [
+                  83.30069444444445,
+                  148.71684027777778,
+                  154.9923611111111
+                ],
+                "brightness": 387.00989583333336,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 5760,
+                "light": 1916529,
+                "mean": [
+                  83.30069444444445,
+                  148.71684027777778,
+                  154.9923611111111
+                ],
+                "brightness": 387.00989583333336,
+                "maxDelta": 705
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 5592,
+                "light": 1369984,
+                "mean": [
+                  116.20386266094421,
+                  98.45565092989986,
+                  84.41773962804005
+                ],
+                "brightness": 299.0772532188841,
+                "maxDelta": 561
+              }
+            }
+          ]
+        },
+        {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "age",
+          "additiveBlend": true,
+          "bloom": true,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            36,
+            59,
+            80
+          ],
+          "lit": 108582,
+          "light": 17500726,
+          "maxDelta": 590,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "left",
+              "x": 133.99849057678472,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 42372,
+                "light": 6544109,
+                "mean": [
+                  74.97113659964127,
+                  115.40781648258283,
+                  128.9801755876522
+                ],
+                "brightness": 319.3591286698763,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "center",
+              "x": 240,
+              "metrics": {
+                "pixels": 38160,
+                "lit": 33034,
+                "light": 5862331,
+                "mean": [
+                  86.64306472119634,
+                  124.95534903432826,
+                  137.02364230792517
+                ],
+                "brightness": 348.6220560634498,
+                "maxDelta": 590
+              }
+            },
+            {
+              "label": "right",
+              "x": 346.0015094232153,
+              "metrics": {
+                "pixels": 67320,
+                "lit": 33176,
+                "light": 5094286,
+                "mean": [
+                  97.10540752351098,
+                  104.58454907161804,
+                  111.37536170725826
+                ],
+                "brightness": 313.06531830238725,
+                "maxDelta": 590
+              }
+            }
+          ]
+        }
+      ],
+      "fade": {
+        "normal": {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 24748,
+          "light": 5334035,
+          "maxDelta": 694,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "0",
+              "x": 52.93851278256123,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 4580,
+                "light": 641640,
+                "mean": [
+                  95.42882096069869,
+                  44.74454148471616,
+                  52.506550218340614
+                ],
+                "brightness": 192.67991266375546,
+                "maxDelta": 363
+              }
+            },
+            {
+              "label": "0.04",
+              "x": 115.29234185504082,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4602,
+                "light": 1024112,
+                "mean": [
+                  141.94741416775315,
+                  64.52020860495436,
+                  69.98261625380269
+                ],
+                "brightness": 276.4502390265102,
+                "maxDelta": 574
+              }
+            },
+            {
+              "label": "0.5",
+              "x": 177.64617092752042,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4774,
+                "light": 1307414,
+                "mean": [
+                  169.9141181399246,
+                  76.87431922915793,
+                  81.28864683703394
+                ],
+                "brightness": 328.07708420611647,
+                "maxDelta": 694
+              }
+            },
+            {
+              "label": "0.85",
+              "x": 240,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4714,
+                "light": 1297829,
+                "mean": [
+                  170.34832414085702,
+                  77.38481120067883,
+                  81.7948663555367
+                ],
+                "brightness": 329.52800169707257,
+                "maxDelta": 690
+              }
+            },
+            {
+              "label": "0.92",
+              "x": 302.3538290724796,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4628,
+                "light": 963344,
+                "mean": [
+                  134.07303370786516,
+                  61.0609334485739,
+                  66.88331892826275
+                ],
+                "brightness": 262.0172860847018,
+                "maxDelta": 540
+              }
+            },
+            {
+              "label": "0.99",
+              "x": 364.70765814495917,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 1450,
+                "light": 99696,
+                "mean": [
+                  40.73241379310345,
+                  25.00689655172414,
+                  36.023448275862066
+                ],
+                "brightness": 101.76275862068965,
+                "maxDelta": 121
+              }
+            },
+            {
+              "label": "1",
+              "x": 427.0614872174388,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 0,
+                "light": 0,
+                "mean": [
+                  0,
+                  0,
+                  0
+                ],
+                "brightness": 0,
+                "maxDelta": 0
+              }
+            }
+          ]
+        },
+        "additive": {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 1,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 24772,
+          "light": 5431680,
+          "maxDelta": 695,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "0",
+              "x": 52.93851278256123,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 4582,
+                "light": 651590,
+                "mean": [
+                  95.63116542994325,
+                  45.39284155390659,
+                  53.728939327804454
+                ],
+                "brightness": 194.7529463116543,
+                "maxDelta": 364
+              }
+            },
+            {
+              "label": "0.04",
+              "x": 115.29234185504082,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4602,
+                "light": 1042780,
+                "mean": [
+                  142.5632333767927,
+                  65.66797044763146,
+                  72.25206431986093
+                ],
+                "brightness": 280.4832681442851,
+                "maxDelta": 576
+              }
+            },
+            {
+              "label": "0.5",
+              "x": 177.64617092752042,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4774,
+                "light": 1333734,
+                "mean": [
+                  170.9325513196481,
+                  78.37285295349811,
+                  84.26728110599079
+                ],
+                "brightness": 333.572685379137,
+                "maxDelta": 695
+              }
+            },
+            {
+              "label": "0.85",
+              "x": 240,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 4714,
+                "light": 1322698,
+                "mean": [
+                  171.24989393296565,
+                  78.84514212982604,
+                  84.68604157827747
+                ],
+                "brightness": 334.78107764106915,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "0.92",
+              "x": 302.3538290724796,
+              "metrics": {
+                "pixels": 22680,
+                "lit": 4628,
+                "light": 979828,
+                "mean": [
+                  134.5656871218669,
+                  62.07000864304235,
+                  68.91356957649093
+                ],
+                "brightness": 265.5492653414002,
+                "maxDelta": 541
+              }
+            },
+            {
+              "label": "0.99",
+              "x": 364.70765814495917,
+              "metrics": {
+                "pixels": 22320,
+                "lit": 1472,
+                "light": 101050,
+                "mean": [
+                  40.62771739130435,
+                  25.16576086956522,
+                  36.36277173913044
+                ],
+                "brightness": 102.15625,
+                "maxDelta": 125
+              }
+            },
+            {
+              "label": "1",
+              "x": 427.0614872174388,
+              "metrics": {
+                "pixels": 30240,
+                "lit": 0,
+                "light": 0,
+                "mean": [
+                  0,
+                  0,
+                  0
+                ],
+                "brightness": 0,
+                "maxDelta": 0
+              }
+            }
+          ]
+        }
+      },
+      "blend": {
+        "normal": {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": false,
+          "bloom": false,
+          "opacity": 0.5,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 5592,
+          "light": 1259852,
+          "maxDelta": 623,
+          "material": {
+            "blending": "normal",
+            "depthWrite": true
+          },
+          "regions": [
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 629926,
+                "mean": [
+                  146.12589413447782,
+                  63.798998569384835,
+                  69.48068669527898
+                ],
+                "brightness": 279.40557939914163,
+                "maxDelta": 623
+              }
+            },
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 629926,
+                "mean": [
+                  146.12589413447782,
+                  63.798998569384835,
+                  69.48068669527898
+                ],
+                "brightness": 279.40557939914163,
+                "maxDelta": 623
+              }
+            }
+          ]
+        },
+        "additive": {
+          "requestedBackend": "webgpu",
+          "actualBackend": "webgpu",
+          "colorMode": "solid",
+          "additiveBlend": true,
+          "bloom": false,
+          "opacity": 0.5,
+          "width": 480,
+          "height": 360,
+          "background": [
+            7,
+            17,
+            31
+          ],
+          "lit": 5592,
+          "light": 1385724,
+          "maxDelta": 693,
+          "material": {
+            "blending": "additive",
+            "depthWrite": false
+          },
+          "regions": [
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 692862,
+                "mean": [
+                  155.01502145922746,
+                  70.07653791130186,
+                  76.79756795422031
+                ],
+                "brightness": 301.88912732474967,
+                "maxDelta": 693
+              }
+            },
+            {
+              "label": "overlap",
+              "x": 240,
+              "metrics": {
+                "pixels": 86400,
+                "lit": 2796,
+                "light": 692862,
+                "mean": [
+                  155.01502145922746,
+                  70.07653791130186,
+                  76.79756795422031
+                ],
+                "brightness": 301.88912732474967,
+                "maxDelta": 693
+              }
+            }
+          ]
+        }
+      },
+      "studio": {
+        "actualLabel": "WebGPU",
+        "preset": "default v2 attractor with particle colour #ff3b3b, count 12000, speed 2.5, background #07111f",
+        "frames": {
+          "solid": {
+            "width": 850,
+            "height": 600,
+            "lit": 144376,
+            "light": 56579357,
+            "mean": [
+              226.04320662714025,
+              109.62100349088492,
+              111.06424890563528
+            ],
+            "maxDelta": 698
+          },
+          "velocity": {
+            "width": 850,
+            "height": 600,
+            "lit": 144860,
+            "light": 76040201,
+            "mean": [
+              151.6126190804915,
+              211.63314924754937,
+              216.57869667264944
+            ],
+            "maxDelta": 710
+          },
+          "age": {
+            "width": 850,
+            "height": 600,
+            "lit": 144889,
+            "light": 76536270,
+            "mean": [
+              138.12118242240612,
+              220.46287157755248,
+              224.5610846924197
+            ],
+            "maxDelta": 709
+          },
+          "ageBloom": {
+            "width": 850,
+            "height": 600,
+            "lit": 510000,
+            "light": 177818808,
+            "mean": [
+              111.41415294117647,
+              144.1222725490196,
+              148.12790392156862
+            ],
+            "maxDelta": 710
+          },
+          "additive": {
+            "width": 850,
+            "height": 600,
+            "lit": 144958,
+            "light": 97158497,
+            "mean": [
+              248.9806150747113,
+              237.81661584734888,
+              238.37503966666208
+            ],
+            "maxDelta": 710
+          }
+        }
+      }
+    }
+  }
+}
